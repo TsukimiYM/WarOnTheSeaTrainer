@@ -4,7 +4,7 @@
 
 A BepInEx trainer plugin for *War on the Sea* `1.09a`, providing campaign management, a carrier air wing editor, in-battle boosts, manual main-battery aim lead and dispersion calibration, and 8-language UI localization.
 
-> Version: **1.0.0** | Target Game: *War on the Sea* `1.09a` (Steam `BuildID 21123044`)
+> Version: **1.0.1** | Target Game: *War on the Sea* `1.09a` (Steam `BuildID 21123044`)
 
 ## Quick Installation
 
@@ -25,7 +25,7 @@ The panel automatically switches tabs based on the active scene (**Status / Sett
   - **Night Carrier Operations:** Removes night launch/recovery restrictions and night forced returns for player carriers (fuel-exhaustion returns still apply).
   - **No Player Carrier Deck Cooldown:** Clears player carrier deck cooldowns on launch, on recovery, and immediately when enabled, while zeroing estimated launch times in the sortie UI.
 - **Custom Command Points Adjustment:** Add or subtract any integer amount (negative values floor at `0`), with overflow protection.
-- **Base & Map Tools:** Reinforce friendly bases, safely capture non-friendly bases following native game rules, and set enemy bases on fire; toggle full-map visibility (fog of war), waypoint overlays, and base radius rings.
+- **Base & Map Tools:** Reinforce friendly bases, safely capture non-friendly bases following native game rules, and set enemy bases on fire (per-base toggle that suppresses enemy airbase launches, saved per campaign); toggle full-map visibility (spotted contacts remain vanilla red, unspotted contacts appear in translucent amber-orange) and base radius rings.
 - **Carrier Air Wing Editor:** Independently configure aircraft types and counts (`0–999`) per slot on individual carriers with a searchable picker; blocks saving when aircraft are airborne or while the native air operations window is open to prevent state corruption.
 
 ### Tactical Combat
@@ -42,7 +42,7 @@ The panel automatically switches tabs based on the active scene (**Status / Sett
 ## Configuration & Save Compatibility
 
 - **Global Config:** `BepInEx/config/TrainerDev.cfg` (stores language, hotkey, aim-lead toggle, in-battle boost multipliers, and manual dispersion parameters).
-- **Campaign Sidecar File:** Campaign-scoped toggles (Free Port Ship Recruitment, Night Carrier Operations, No Carrier Cooldown, and Manual Dispersion toggle) are saved per campaign in `<persistentDataPath>/save/campaign_trainer/<save_name>.trainer.json`. They restore automatically on load and are cleaned up when a save is deleted, without altering the main game save structure.
+- **Campaign Sidecar File:** Campaign-scoped toggles (Free Port Ship Recruitment, Night Carrier Operations, No Carrier Cooldown, and Manual Dispersion toggle) and suppressed enemy airbase states are saved per campaign in `<persistentDataPath>/save/campaign_trainer/<save_name>.trainer.json`. They restore automatically on load and are cleaned up when a save is deleted, without altering the main game save structure.
 - **Extended Ship Save Data:** Out-of-roster ship classes recruited via Free Port Ship Recruitment or custom carrier air wings are stored in an extended campaign save field. Keep this plugin enabled when continuing such saves; to roll back, restore a matching save backup.
 
 ## Building from Source

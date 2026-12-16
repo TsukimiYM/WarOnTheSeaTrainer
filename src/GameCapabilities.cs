@@ -29,7 +29,8 @@ namespace WotsExtendedTrainer
         CarrierEditor = 8,
         CarrierCooldown = 9,
         CarrierWeather = 10,
-        ManualDispersion = 11
+        ManualDispersion = 11,
+        BaseAirSuppression = 12
     }
 
     internal sealed class CapabilityStatus
@@ -506,6 +507,7 @@ namespace WotsExtendedTrainer
             var statuses = new Dictionary<ModuleId, CapabilityStatus>();
             statuses[ModuleId.InputIsolation] = SafeProbe(delegate { return ProbeInputIsolation(gameAssembly); }, false);
             statuses[ModuleId.CampaignLifecycle] = SafeProbe(delegate { return ProbeCampaignLifecycle(gameAssembly); }, false);
+            statuses[ModuleId.BaseAirSuppression] = SafeProbe(delegate { return ProbeBaseAirSuppression(gameAssembly); }, false);
             statuses[ModuleId.CampaignOverlay] = SafeProbe(delegate { return ProbeCampaignOverlay(gameAssembly); }, false);
             statuses[ModuleId.ManualAimLead] = SafeProbe(delegate { return ProbeManualAimLead(gameAssembly); }, false);
             statuses[ModuleId.BasicCampaignTools] = SafeProbe(delegate { return ProbeBasicCampaignTools(gameAssembly); }, false);
@@ -1035,9 +1037,32 @@ namespace WotsExtendedTrainer
             return Ok(false);
         }
 
+        private static CapabilityStatus ProbeBaseAirSuppression(Assembly asm)
+        {
+            var targetArgs = new[] { "MapLocation", "MobileMapObject" };
+            var support = FindMethod(asm, "CampaignAI", "CheckAirfieldLaunchFighterAirSupport", targetArgs);
+            if (support == null || support.ReturnType != typeof(bool) ||
+                FindMethod(asm, "CampaignAI", "CheckAirfieldLaunchAirstrikeOnMobile", targetArgs) == null ||
+                FindMethod(asm, "CampaignAI", "CheckStrategicBombing", new string[0]) == null ||
+                FindMethod(asm, "CampaignManager", "TakeOverMapLocation",
+                    new[] { "MapLocation", "System.Boolean", "System.Boolean" }) == null ||
+                FindMethod(asm, "CampaignInterface", "SetFireToLocation",
+                    new[] { "MapLocation", "System.Boolean" }) == null)
+                return Fail(false, "缺少基地起飞干扰所需方法。");
+            if (!HasField(asm, "CampaignManager", "landMapLocations") ||
+                !HasField(asm, "CampaignInterface", "currentMapObject") ||
+                !HasField(asm, "MapLocation", "locationID") ||
+                !HasField(asm, "MapLocation", "currentFaction") ||
+                !HasField(asm, "MapLocation", "airfieldLevel") ||
+                !HasField(asm, "MapLocation", "troops"))
+                return Fail(false, "缺少基地起飞干扰所需字段。");
+            return Ok(false);
+        }
+
         private static CapabilityStatus ProbeCampaignOverlay(Assembly asm)
         {
-            if (FindMethod(asm, "CampaignInterface", "SetContactColor", new[] { "MobileMapObject", "System.Boolean" }) == null ||
+            if (FindMethod(asm, "Utilities", "GetMaxSpotTime", new[] { "MobileMapObject" }) == null ||
+                FindMethod(asm, "CampaignInterface", "SetContactColor", new[] { "MobileMapObject", "System.Boolean" }) == null ||
                 FindMethod(asm, "WorldMapStrategyKit.WMSK", "UpdateFogOfWarLayer", new string[0]) == null)
                 return Fail(false, "缺少全图显示挂钩方法。");
 

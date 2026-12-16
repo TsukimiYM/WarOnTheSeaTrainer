@@ -15,7 +15,7 @@ common.state_off = [关]
 
 # Tabs & Status
 tab.status = 状态
-tab.settings = 设置
+tab.settings = Settings
 tab.campaign = 战役工具
 tab.carrier = 航母载机
 tab.combat = 战术工具
@@ -98,7 +98,6 @@ campaign.overlay_off = 一键绘制全图（关）
 campaign.overlay_restored = 已恢复原战役地图显示。
 campaign.overlay_drawn_no_fog = 已绘制敌方编队，当前地图未找到迷雾层。
 campaign.overlay_drawn = 已绘制全图，仅改变图标和迷雾显示。
-campaign.toggle_waypoints = 切换航点显示
 campaign.toggle_base_ranges = 切换基地范围显示
 campaign.msg.select_friendly_base = 请选择我方港口或基地。
 campaign.msg.base_reinforced = 已强化基地。
@@ -126,9 +125,6 @@ campaign.msg.note_panel_refresh_short = 选择面板刷新失败
 campaign.msg.note_range_closed = 基地范围图层刷新失败，已自动关闭
 campaign.msg.note_range_updated_closed = 设施与资源已更新，但基地范围图层刷新失败并已自动关闭
 campaign.msg.select_enemy_base = 请先选中敌方基地。
-campaign.msg.no_waypoint_layer = 当前战役地图没有可切换的航点图层。
-campaign.msg.waypoints_shown = 已显示战役航点。
-campaign.msg.waypoints_hidden = 已隐藏战役航点。
 campaign.msg.no_range_layer = 当前战役地图没有可切换的基地范围图层。
 campaign.msg.range_closed_dirty = 已关闭基地范围显示（当前图层或基地数据异常，已清理状态）。
 campaign.msg.range_hidden = 已隐藏基地范围。

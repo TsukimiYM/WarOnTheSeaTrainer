@@ -20,6 +20,7 @@ namespace WotsExtendedTrainer
         public bool portShips;
         public bool carrierWeather;
         public bool carrierCooldown;
+        public List<string> suppressedEnemyBases = new List<string>();
         public List<FlagEntry> extraFlags = new List<FlagEntry>();
     }
 
@@ -77,6 +78,7 @@ namespace WotsExtendedTrainer
 
         internal static void ResetForNewCampaign()
         {
+            BaseAirSuppression.Clear();
             UnitBoosts.ClearAll();
             Apply(new SidecarData());
             LegacyTools.FastSolutions = false;
@@ -105,6 +107,8 @@ namespace WotsExtendedTrainer
                 if (TrainerPlugin.IsModuleActive(ModuleId.CarrierCooldown))
                     current.carrierCooldown = LegacyTools.FastLaunch;
 
+                if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirSuppression))
+                    current.suppressedEnemyBases = BaseAirSuppression.Snapshot();
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string temp = path + ".tmp";
                 try
@@ -128,6 +132,7 @@ namespace WotsExtendedTrainer
         {
             try
             {
+                BaseAirSuppression.Clear();
                 Apply(new SidecarData());
                 string path = SidecarPath(filenameOrPath);
                 if (!File.Exists(path)) return;
@@ -135,6 +140,8 @@ namespace WotsExtendedTrainer
                 if (data == null) throw new FormatException("伴生文件内容为空。");
                 if (data.extraFlags == null) data.extraFlags = new List<FlagEntry>();
                 Apply(data);
+                if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirSuppression))
+                    BaseAirSuppression.Restore(data.suppressedEnemyBases);
             }
             catch (Exception error)
             {

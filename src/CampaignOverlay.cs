@@ -5,6 +5,7 @@ namespace WotsExtendedTrainer
 {
     internal static class CampaignOverlay
     {
+        private static readonly Color32 UnspottedColor = new Color32(255, 168, 51, 190);
         private static CampaignInterface ui;
         private static CampaignManager manager;
         private static MeshRenderer fog;
@@ -37,7 +38,17 @@ namespace WotsExtendedTrainer
             var sprite = obj.GetComponentInChildren<SpriteRenderer>();
             if (sprite == null) return;
             Color32 color = ui.factionColours[(int)Faction.Enemy];
-            color.a = Active(obj) ? (byte)255 : (byte)0;
+            if (!Active(obj)) color.a = 0;
+            else if (obj.spottedTimer > 0f && manager != null && manager.spottedContacts != null &&
+                manager.spottedContacts.Contains(obj))
+            {
+                float maxSpot = Utilities.GetMaxSpotTime(obj);
+                byte vanillaAlpha = maxSpot > 0f
+                    ? (byte)Mathf.Clamp(obj.spottedTimer / maxSpot * 255f, 0f, 255f)
+                    : (byte)255;
+                color.a = vanillaAlpha < (byte)110 ? (byte)110 : vanillaAlpha;
+            }
+            else color = UnspottedColor;
             if (sprite.color != (Color)color) sprite.color = color;
         }
 

@@ -796,31 +796,11 @@ namespace WotsExtendedTrainer
             }
         }
 
-        internal static string IgniteSelectedEnemyBase()
-        {
-            CampaignInterface ui = CampaignInterface.instance;
-            MapLocation location = SelectedLocation();
-            if (ui == null || location == null || location.currentFaction != (int)Faction.Enemy)
-                return TrainerLocale.T("campaign.msg.select_enemy_base");
-            ui.SetFireToLocation(location, true);
-            return TrainerLocale.T("common.done");
-        }
-
         private static void RefreshSelectedMapObject()
         {
             CampaignInterface ui = CampaignInterface.instance;
             if (ui != null && ui.currentMapObject != null)
                 ui.SelectMapObject(ui.currentMapObject);
-        }
-
-        internal static string ToggleWaypointLayer()
-        {
-            CampaignManager manager = CampaignManager.instance;
-            Transform layer = manager == null ? null : manager.transform.Find("NavPoints");
-            if (layer == null) return TrainerLocale.T("campaign.msg.no_waypoint_layer");
-            bool nextState = !layer.gameObject.activeSelf;
-            layer.gameObject.SetActive(nextState);
-            return TrainerLocale.T(nextState ? "campaign.msg.waypoints_shown" : "campaign.msg.waypoints_hidden");
         }
 
         internal static string ToggleBaseRangeOverlay()

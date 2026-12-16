@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace WotsExtendedTrainer
 {
-    [BepInPlugin("TrainerDev", "War on the Sea Trainer", "1.0.0")]
+    [BepInPlugin("TrainerDev", "War on the Sea Trainer", "1.0.1")]
     [BepInProcess("WarOnTheSea.exe")]
     public sealed class TrainerPlugin : BaseUnityPlugin
     {
-        internal const string DisplayVersion = "1.0.0";
+        internal const string DisplayVersion = "1.0.1";
         private static TrainerPlugin instance;
         private const int WindowId = 109034;
         private Rect window = new Rect(40, 52, 560, 300);
@@ -81,6 +81,9 @@ namespace WotsExtendedTrainer
 
             TryInstall(ModuleId.CampaignLifecycle, "TrainerDev.lifecycle", GamePatches.InstallLifecycle);
             TryInstall(ModuleId.CampaignOverlay, "TrainerDev.overlay", GamePatches.InstallOverlay);
+            if (IsModuleActive(ModuleId.CampaignLifecycle))
+                TryInstall(ModuleId.BaseAirSuppression, "TrainerDev.baseAirSuppression", BaseAirSuppression.Install);
+            else RecordSkipped(ModuleId.BaseAirSuppression, "Requires CampaignLifecycle.");
             bool inputReady = TryInstall(ModuleId.InputIsolation, "TrainerDev.input", TrainerInput.Install);
 
             if (TryInstall(ModuleId.ManualAimLead, "TrainerDev.manualAim", ManualAimLead.Install))
@@ -273,6 +276,7 @@ namespace WotsExtendedTrainer
 
         private void OnDestroy()
         {
+            BaseAirSuppression.Clear();
             TrainerInput.CapturingHotkey = false;
             try { CampaignOverlay.Disable(); } catch { }
             try { if (IsModuleActive(ModuleId.PortShips) && PortShips.Ready) PortShips.SetEnabled(false); } catch { }
@@ -456,11 +460,17 @@ namespace WotsExtendedTrainer
                 GUILayout.EndHorizontal();
                 if (GUILayout.Button(TrainerLocale.T("campaign.reinforce_base"))) Run(LegacyTools.ReinforceSelectedBase);
                 if (GUILayout.Button(TrainerLocale.T("campaign.capture_base"))) Run(LegacyTools.CaptureSelectedBase);
-                if (GUILayout.Button(TrainerLocale.T("campaign.ignite_base"))) Run(LegacyTools.IgniteSelectedEnemyBase);
             }
             else
             {
                 GUILayout.Label(TrainerLocale.T("campaign.tools_incompatible"), panel.Muted);
+            }
+            if (IsModuleActive(ModuleId.BaseAirSuppression))
+            {
+                bool suppressed = BaseAirSuppression.IsSuppressedEnemyBase(LegacyTools.SelectedLocation());
+                string state = TrainerLocale.T(suppressed ? "common.state_on" : "common.state_off");
+                if (GUILayout.Button(state + " " + TrainerLocale.T("campaign.ignite_base")))
+                    Run(BaseAirSuppression.ToggleSelectedEnemyBase);
             }
             if (IsModuleActive(ModuleId.CampaignOverlay))
             {
@@ -468,7 +478,6 @@ namespace WotsExtendedTrainer
             }
             if (capabilities != null && capabilities.IsSupported(ModuleId.BasicCampaignTools))
             {
-                if (GUILayout.Button(TrainerLocale.T("campaign.toggle_waypoints"))) Run(LegacyTools.ToggleWaypointLayer);
                 if (GUILayout.Button(TrainerLocale.T("campaign.toggle_base_ranges"))) Run(LegacyTools.ToggleBaseRangeOverlay);
             }
             GUILayout.EndScrollView();
