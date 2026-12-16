@@ -32,32 +32,42 @@ namespace WotsTrainer109A
 
         private static bool CarrierAt(MobileMapObject fleet, int slot)
         {
-            return FleetTools.IsPlayerSea(fleet) && slot >= 0 && slot < fleet.unitPrefabs.Count &&
-                Utilities.IsCarrier(fleet.unitPrefabs[slot]);
+            if (!FleetTools.IsPlayerSea(fleet) || fleet.unitPrefabs == null ||
+                slot < 0 || slot >= fleet.unitPrefabs.Count) return false;
+            string prefab = fleet.unitPrefabs[slot];
+            var engagement = EngagementManager.instance;
+            UnitData data;
+            return !String.IsNullOrEmpty(prefab) && engagement != null && engagement.unitDataDictionary != null &&
+                engagement.unitDataDictionary.TryGetValue(prefab, out data) && data != null &&
+                data.aircraftOnBoard != null && data.aircraftOnBoard.Count > 0;
         }
 
         private static bool SelectedCarrier(CampaignInterface ui, MobileMapObject fleet)
         {
-            if (!FleetTools.IsPlayerSea(fleet) || ui.currentMapObject == null ||
-                ui.currentMapObject.mobileMapObject != fleet || !CampaignManager.instance.playerMobile.Contains(ui.currentMapObject))
+            var manager = CampaignManager.instance;
+            if (!FleetTools.IsPlayerSea(fleet) || fleet.unitPrefabs == null || ui.currentMapObject == null ||
+                ui.currentMapObject.mobileMapObject != fleet || manager == null || manager.playerMobile == null ||
+                !manager.playerMobile.Contains(ui.currentMapObject))
                 return false;
             int slot = ui.GetShipHighlightedIndex();
             // Mirror GetIndexOfFirstShipWithAircraft, which selects the LAST eligible ship.
             // Calling the original here would change the player's UI selection.
             if (slot == -1)
                 for (int i = fleet.unitPrefabs.Count - 1; i >= 0; --i)
-                    if (EngagementManager.instance.unitDataDictionary[fleet.unitPrefabs[i]].aircraftOnBoard.Count > 0)
-                    {
-                        slot = i;
-                        break;
-                    }
+                    if (CarrierAt(fleet, i)) return true;
             return CarrierAt(fleet, slot);
         }
 
         private static bool SelectedLaunch(CampaignInterface __instance, ref bool __result)
         {
-            if (!Enabled || __instance.currentMapObject == null || __instance.currentMapObject.type != 0 ||
-                !SelectedCarrier(__instance, __instance.currentMapObject.mobileMapObject)) return true;
+            var marker = __instance.currentMapObject;
+            if (!Enabled || marker == null) return true;
+            if (marker.type == 3)
+            {
+                var loc = marker.GetComponent<MapLocation>();
+                if (loc == null || loc.currentFaction != (int)Faction.Player || loc.airfieldLevel <= 0) return true;
+            }
+            else if (marker.type != 0 || !SelectedCarrier(__instance, marker.mobileMapObject)) return true;
             __result = true;
             return false;
         }
@@ -69,11 +79,19 @@ namespace WotsTrainer109A
             return false;
         }
 
-        private static bool HasPlayerCarrier(List<string> source)
+        private static bool HasPlayerAirSource(List<string> source)
         {
             int instance, slot;
-            if (source == null || source.Count < 2 || !int.TryParse(source[1], out instance)) return false;
+            if (source == null || source.Count == 0 || String.IsNullOrEmpty(source[0])) return false;
             var manager = CampaignManager.instance;
+            if (manager == null) return false;
+            if (source.Count == 1)
+            {
+                if (manager.landMapLocations == null) return false;
+                var loc = manager.GetMapLocationObject(source[0]);
+                return loc != null && loc.currentFaction == (int)Faction.Player;
+            }
+            if (manager.playerMobile == null || !int.TryParse(source[1], out instance)) return false;
             var marker = manager.GetGameObjectAnimatorContainingShip(manager.playerMobile, source[0], instance, out slot);
             return marker != null && CarrierAt(marker.mobileMapObject, slot);
         }
@@ -81,7 +99,7 @@ namespace WotsTrainer109A
         private static bool CarrierFlight(MobileMapObject air)
         {
             return Enabled && air != null && air.type == 1 &&
-                air.currentFaction == (int)Faction.Player && HasPlayerCarrier(air.createdBy);
+                air.currentFaction == (int)Faction.Player && HasPlayerAirSource(air.createdBy);
         }
 
         private static bool AllowWeatherReturn(MobileMapObject __0) { return !CarrierFlight(__0); }
@@ -129,7 +147,7 @@ namespace WotsTrainer109A
                 {
                     string record = data.playerAirScoutData[i];
                     var source = JsonUtility.FromJson<ScoutSource>(record);
-                    if (source == null || source.currentFaction != (int)Faction.Player || !HasPlayerCarrier(source.createdBy) ||
+                    if (source == null || source.currentFaction != (int)Faction.Player || !HasPlayerAirSource(source.createdBy) ||
                         i >= auto.playerAirScoutEscorting.Count || !auto.CheckLaunchAutoScout(record, i)) continue;
                     data.playerAirScoutData.RemoveAt(i);
                     auto.playerAirScoutEscorting.RemoveAt(i);

@@ -21,7 +21,8 @@ namespace WotsTrainer109A
         CarrierWeather,
         ManualAimLead,
         ManualDispersion,
-        PlayerAirDefense
+        PlayerAirDefense,
+        BaseAirSuppression
     }
 
     internal static class ModuleProbe
@@ -33,6 +34,7 @@ namespace WotsTrainer109A
                 switch (id)
                 {
                     case ModuleId.CampaignLifecycle: CheckCampaignLifecycle(); break;
+                    case ModuleId.BaseAirSuppression: CheckBaseAirSuppression(); break;
                     case ModuleId.CampaignOverlay: CheckCampaignOverlay(); break;
                     case ModuleId.InputIsolation: CheckInputIsolation(); break;
                     case ModuleId.SaveAndBattleBridge: CheckSaveAndBattleBridge(); break;
@@ -84,9 +86,29 @@ namespace WotsTrainer109A
             // The deletion hook is optional and checked during installation.
         }
 
+        private static void CheckBaseAirSuppression()
+        {
+            var ai = typeof(CampaignAI);
+            var manager = typeof(CampaignManager);
+            var location = typeof(MapLocation);
+            var mobile = typeof(MobileMapObject);
+            RequireMethod(ai, "CheckAirfieldLaunchAirstrikeOnMobile", location, mobile);
+            RequireMethod(ai, "CheckAirfieldLaunchFighterAirSupport", location, mobile);
+            RequireMethod(ai, "CheckAirfieldSelfProtect", location);
+            RequireMethod(ai, "CheckStrategicBombing");
+            RequireMethod(manager, "TakeOverMapLocation", location, typeof(bool), typeof(bool));
+            RequireMethod(manager, "CancelAircraftPreparation", mobile);
+            RequireMethod(typeof(CampaignInterface), "SetFireToLocation", location, typeof(bool));
+            RequireFields(typeof(CampaignInterface), "currentMapObject");
+            RequireFields(manager, "landMapLocations", "aircraftPreparation");
+            RequireFields(location, "locationID", "currentFaction", "airfieldLevel", "troops");
+            RequireFields(mobile, "currentFaction", "createTimer");
+        }
+
         private static void CheckCampaignOverlay()
         {
             RequireMethod(typeof(CampaignInterface), "SetContactColor", typeof(MobileMapObject), typeof(bool));
+            RequireMethod(typeof(Utilities), "GetMaxSpotTime", typeof(MobileMapObject));
             RequireMethod(typeof(WMSK), "UpdateFogOfWarLayer");
             RequireFields(typeof(CampaignInterface), "map", "factionColours");
             RequireFields(typeof(CampaignManager), "otherMobile", "spottedContacts");
@@ -221,6 +243,12 @@ namespace WotsTrainer109A
         {
             var ui = typeof(CampaignInterface);
             var manager = typeof(CampaignManager);
+            RequireMethod(manager, "GetMapLocationObject", typeof(string));
+            RequireFields(manager, "landMapLocations", "playerMobile");
+            RequireFields(typeof(MapLocation), "airfieldLevel", "currentFaction");
+            RequireFields(typeof(EngagementManager), "unitDataDictionary");
+            RequireFields(typeof(UnitData), "aircraftOnBoard");
+            RequireFields(typeof(MobileMapObject), "unitPrefabs", "currentFaction", "type");
             RequireMethod(ui, "CheckAirAllowed");
             RequireMethod(ui, "CheckAirAllowed", typeof(MobileMapObject));
             RequireMethod(manager, "CheckAirWeatherReturn", typeof(MobileMapObject));

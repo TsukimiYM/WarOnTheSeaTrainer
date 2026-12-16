@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace WotsTrainer109A
 {
-    [BepInPlugin("TrainerDev", "War on the Sea Trainer 1.09A", "1.0.0")]
+    [BepInPlugin("TrainerDev", "War on the Sea Trainer 1.09A", "1.0.1")]
     [BepInProcess("WarOnTheSea.exe")]
     public sealed class TrainerPlugin : BaseUnityPlugin
     {
-        internal const string DisplayVersion = "1.0.0";
+        internal const string DisplayVersion = "1.0.1";
         private static TrainerPlugin instance;
         private const int WindowId = 109034;
         private Rect window = new Rect(40, 52, 560, 300);
@@ -65,6 +65,9 @@ namespace WotsTrainer109A
 
             TryInstall(ModuleId.CampaignLifecycle, "TrainerDev.109A.lifecycle", GamePatches.InstallLifecycle);
             TryInstall(ModuleId.CampaignOverlay, "TrainerDev.109A.overlay", GamePatches.InstallOverlay);
+            if (IsModuleActive(ModuleId.CampaignLifecycle))
+                TryInstall(ModuleId.BaseAirSuppression, "TrainerDev.109A.baseAirSuppression", BaseAirSuppression.Install);
+            else RecordSkipped(ModuleId.BaseAirSuppression, "Requires CampaignLifecycle.");
             TryInstall(ModuleId.InputIsolation, "TrainerDev.109A.input", TrainerInput.Install);
             bool bridge = TryInstall(ModuleId.SaveAndBattleBridge, "TrainerDev.109A.core", GamePatches.InstallSaveAndBattle);
             TryInstall(ModuleId.FleetSensors, "TrainerDev.109A.fleetSensors", GamePatches.InstallFleetSensors);
@@ -254,6 +257,7 @@ namespace WotsTrainer109A
 
         private void OnDestroy()
         {
+            BaseAirSuppression.Clear();
             TrainerInput.CapturingHotkey = false;
             try { CampaignOverlay.Disable(); } catch (Exception error) { Report(error); }
             try { if (IsModuleActive(ModuleId.PortShips) && PortShips.Ready) PortShips.SetEnabled(false); } catch (Exception error) { Report(error); }
@@ -442,12 +446,17 @@ namespace WotsTrainer109A
             else GUILayout.Label(TrainerLocale.T("campaign.fleet_sensor_missing"), panel.Muted);
             if (GUILayout.Button(TrainerLocale.T("campaign.reinforce_base"))) Run(LegacyTools.ReinforceSelectedBase);
             if (GUILayout.Button(TrainerLocale.T("campaign.capture_base"))) Run(LegacyTools.CaptureSelectedBase);
-            if (GUILayout.Button(TrainerLocale.T("campaign.ignite_base"))) Run(LegacyTools.IgniteSelectedEnemyBase);
+            if (IsModuleActive(ModuleId.BaseAirSuppression))
+            {
+                bool suppressed = BaseAirSuppression.IsSuppressedEnemyBase(LegacyTools.SelectedLocation());
+                string state = TrainerLocale.T(suppressed ? "common.state_on" : "common.state_off");
+                if (GUILayout.Button(state + " " + TrainerLocale.T("campaign.ignite_base")))
+                    Run(BaseAirSuppression.ToggleSelectedEnemyBase);
+            }
             if (IsModuleActive(ModuleId.CampaignOverlay))
             {
                 if (GUILayout.Button(TrainerLocale.T(CampaignOverlay.Enabled ? "campaign.overlay_on" : "campaign.overlay_off"))) Run(CampaignOverlay.Toggle);
             }
-            if (GUILayout.Button(TrainerLocale.T("campaign.toggle_waypoints"))) Run(LegacyTools.ToggleWaypointLayer);
             if (GUILayout.Button(TrainerLocale.T("campaign.toggle_base_ranges"))) Run(LegacyTools.ToggleBaseRangeOverlay);
             GUILayout.EndScrollView();
         }
