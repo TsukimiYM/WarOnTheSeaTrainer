@@ -30,7 +30,9 @@ namespace WotsExtendedTrainer
         CarrierCooldown = 9,
         CarrierWeather = 10,
         ManualDispersion = 11,
-        BaseAirSuppression = 12
+        BaseAirSuppression = 12,
+        BaseAircraft = 13,
+        AircraftRegistry = 14
     }
 
     internal sealed class CapabilityStatus
@@ -508,6 +510,8 @@ namespace WotsExtendedTrainer
             statuses[ModuleId.InputIsolation] = SafeProbe(delegate { return ProbeInputIsolation(gameAssembly); }, false);
             statuses[ModuleId.CampaignLifecycle] = SafeProbe(delegate { return ProbeCampaignLifecycle(gameAssembly); }, false);
             statuses[ModuleId.BaseAirSuppression] = SafeProbe(delegate { return ProbeBaseAirSuppression(gameAssembly); }, false);
+            statuses[ModuleId.AircraftRegistry] = SafeProbe(delegate { return ProbeAircraftRegistry(gameAssembly); }, false);
+            statuses[ModuleId.BaseAircraft] = SafeProbe(delegate { return ProbeBaseAircraft(gameAssembly); }, false);
             statuses[ModuleId.CampaignOverlay] = SafeProbe(delegate { return ProbeCampaignOverlay(gameAssembly); }, false);
             statuses[ModuleId.ManualAimLead] = SafeProbe(delegate { return ProbeManualAimLead(gameAssembly); }, false);
             statuses[ModuleId.BasicCampaignTools] = SafeProbe(delegate { return ProbeBasicCampaignTools(gameAssembly); }, false);
@@ -723,22 +727,32 @@ namespace WotsExtendedTrainer
 
         private static CapabilityStatus ProbeCarrierCooldown(Assembly asm)
         {
-            MethodInfo setAirText = FindMethod(asm, "CampaignInterface", "SetAirStrikeDataText", new string[0]);
-            if (setAirText == null ||
+            var preview = FindMethod(asm, "CampaignInterface", "SetAirStrikeDataText", new string[0]);
+            var baseRecovery = FindMethod(asm, "CampaignManager", "SetAircraftReturnedToLocation",
+                new[] { "MobileMapObject", "System.Int32", "System.Boolean" });
+            var shipRecovery = FindMethod(asm, "CampaignManager", "SetAircraftReturnedToShip",
+                new[] { "MobileMapObject", "MobileMapObject", "System.Boolean" });
+            if (preview == null || baseRecovery == null || shipRecovery == null ||
                 FindMethod(asm, "CampaignManager", "ApplyCooldownToAirLauncher",
                     new[] { "MapLocation", "MobileMapObject", "System.Int32", "MobileMapObject" }) == null ||
-                FindMethod(asm, "CampaignManager", "SetAircraftReturnedToShip",
-                    new[] { "MobileMapObject", "MobileMapObject", "System.Boolean" }) == null ||
-                FindMethod(asm, "CampaignInterface", "GetShipHighlightedIndex", new string[0]) == null ||
-                FindMethod(asm, "CampaignManager", "GetIndexOfShipInMobileMapObject",
-                    new[] { "MobileMapObject", "System.String", "System.Int32" }) == null ||
-                FindMethod(asm, "Utilities", "IsCarrier", new[] { "System.String" }) == null ||
-                !HasField(asm, "MobileMapObject", "aircraftCooldown") ||
-                !HasField(asm, "Config", "aircraftLaunchPayloadCooldown"))
-                return Fail(true, "缺少航母起降冷却所需字段或方法。");
+                FindMethod(asm, "CampaignManager", "GetMapLocationObject", new[] { "System.String" }) == null ||
+                !HasField(asm, "Config", "aircraftLaunchPayloadCooldown") || !HasField(asm, "Config", "aircraftLandCooldown") ||
+                !HasField(asm, "MapLocation", "aircraftCooldown") || !HasField(asm, "MapLocation", "currentFaction") ||
+                !HasField(asm, "CampaignManager", "landMapLocations") || !HasField(asm, "CampaignManager", "playerMobile") ||
+                !HasField(asm, "MobileMapObject", "type") || !HasField(asm, "MobileMapObject", "currentFaction") ||
+                !HasField(asm, "MobileMapObject", "createdBy") || !HasField(asm, "MobileMapObject", "unitPrefabs") ||
+                !HasField(asm, "MobileMapObject", "aircraftCooldown") || !HasField(asm, "UnitData", "aircraftOnBoard") ||
+                !HasField(asm, "EngagementManager", "unitDataDictionary") || !HasField(asm, "CampaignInterface", "currentMapObject") ||
+                !HasField(asm, "CampaignInterface", "isSelectingAircraftType") ||
+                !HasField(asm, "WorldMapStrategyKit.GameObjectAnimator", "type") ||
+                !HasField(asm, "WorldMapStrategyKit.GameObjectAnimator", "mobileMapObject"))
+                return Fail(true, "Friendly air cooldown dependencies are unavailable.");
 
-            if (CountFieldLoads(setAirText, "Config", "aircraftLaunchPayloadCooldown") != 1)
-                return Fail(true, "CampaignInterface.SetAirStrikeDataText 冷却预估字段布局不匹配。");
+            if (CountFieldLoads(preview, "Config", "aircraftLaunchPayloadCooldown") != 1 ||
+                CountFieldLoads(baseRecovery, "Config", "aircraftLandCooldown") != 1 ||
+                CountMethodCalls(shipRecovery, OpCodes.Call, "UnityEngine.Vector2", "Distance", 2) != 1 ||
+                CountFieldLoads(shipRecovery, "Config", "aircraftLandCooldown") != 2)
+                return Fail(true, "Unexpected launch preview or recovery layout.");
 
             return Ok(true);
         }
@@ -1034,6 +1048,40 @@ namespace WotsExtendedTrainer
                 return Fail(false, "缺少战役生命周期目标方法。");
             if (!HasField(asm, "EngagementData", "isCampaignEngagement"))
                 return Fail(false, "缺少 EngagementData.isCampaignEngagement 字段。");
+            return Ok(false);
+        }
+
+        private static CapabilityStatus ProbeAircraftRegistry(Assembly asm)
+        {
+            if (FindMethod(asm, "EngagementManager", "BuildUnitDictionaries", new string[0]) == null ||
+                FindMethod(asm, "CampaignManager", "LoadCampaign", new[] { "System.String" }) == null ||
+                !HasField(asm, "CampaignManager", "campaignData") || !HasField(asm, "CampaignManager", "playerMobile") ||
+                !HasField(asm, "CampaignData", "playerMobileObjectSaveData") || !HasField(asm, "MobileMapObject", "type") ||
+                !HasField(asm, "MobileMapObject", "unitPrefabs") ||
+                !HasField(asm, "EngagementManager", "unitAirDictionary") || !HasField(asm, "EngagementManager", "unitDataDictionary") ||
+                !HasField(asm, "AssetLoader", "fullPathLocations") || !HasField(asm, "UnitListData", "payloadDisplayNames") ||
+                !HasField(asm, "UnitListData", "payloadIndexes") || !HasField(asm, "UnitListData", "endurance") ||
+                !HasField(asm, "UnitListData", "resourceCost")) return Fail(false, "Aircraft registry dependencies are unavailable.");
+            return Ok(false);
+        }
+
+        private static CapabilityStatus ProbeBaseAircraft(Assembly asm)
+        {
+            var location = new[] { "MapLocation" };
+            var types = FindMethod(asm, "CampaignManager", "GetAirTypesAtLocation", location);
+            if (types == null || types.ReturnType != typeof(List<string>) ||
+                FindMethod(asm, "CampaignManager", "GetAirNumbersAtLocation", location) == null ||
+                FindMethod(asm, "CampaignManager", "GetMapLocationObject", new[] { "System.String" }) == null ||
+                FindMethod(asm, "CampaignManager", "SwitchMapLocationFaction", new[] { "MapLocation", "System.Int32" }) == null ||
+                FindMethod(asm, "CampaignManager", "CheckLocationTakeover", location) == null ||
+                !HasField(asm, "MapLocation", "currentFaction") || !HasField(asm, "MapLocation", "airfieldLevel") ||
+                !HasField(asm, "MapLocation", "locationID") || !HasField(asm, "MapLocation", "aircraft0") ||
+                !HasField(asm, "MapLocation", "destroyedAir") || !HasField(asm, "MapLocation", "inTheAir") ||
+                !HasField(asm, "CampaignData", "aircraft0") || !HasField(asm, "CampaignManager", "playerMobile") ||
+                !HasField(asm, "CampaignManager", "landMapLocations") || !HasField(asm, "MobileMapObject", "createdBy") ||
+                !HasField(asm, "CampaignInterface", "isSelectingAircraftType") ||
+                !HasField(asm, "EngagementManager", "unitAirDictionary") || !HasField(asm, "EngagementManager", "unitDataDictionary"))
+                return Fail(false, "Airfield aircraft editor dependencies are unavailable.");
             return Ok(false);
         }
 

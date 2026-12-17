@@ -2,9 +2,9 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-A BepInEx trainer plugin for *War on the Sea* `1.09a`, providing campaign management, a carrier air wing editor, in-battle boosts, manual main-battery aim lead and dispersion calibration, and 8-language UI localization.
+A BepInEx trainer plugin for *War on the Sea* `1.09a`, providing campaign management, a carrier and base aircraft editor, in-battle boosts, manual main-battery aim lead and dispersion calibration, and 8-language UI localization.
 
-> Version: **1.0.1** | Target Game: *War on the Sea* `1.09a` (Steam `BuildID 21123044`)
+> Version: **1.0.2** | Target Game: *War on the Sea* `1.09a` (Steam `BuildID 21123044`)
 
 ## Quick Installation
 
@@ -17,16 +17,16 @@ A BepInEx trainer plugin for *War on the Sea* `1.09a`, providing campaign manage
 
 ## Key Features
 
-The panel automatically switches tabs based on the active scene (**Status / Settings** in the main menu, **Campaign Tools / Carrier Air Wing / Settings** on the campaign map, and **Tactical Tools / Manual Dispersion / Settings** in tactical combat).
+The panel automatically switches tabs based on the active scene (**Status / Settings** in the main menu, **Campaign / Carrier / Base / Settings** on the campaign map, and **Tactical / Dispersion / Settings** in tactical combat).
 
 ### Campaign Map
 - **Campaign Toggles (saved per campaign via sidecar file):**
   - **Free Port Ship Recruitment (preserves task force size limit):** Unlocks native New Task Force and ship recruitment controls at eligible player-controlled ports, exposes available ship classes across all factions, allows recruiting ships ahead of their commissioning dates, and removes Command Point cost.
   - **Night Carrier Operations:** Removes night launch/recovery restrictions and night forced returns for player carriers (fuel-exhaustion returns still apply).
-  - **No Player Carrier Deck Cooldown:** Clears player carrier deck cooldowns on launch, on recovery, and immediately when enabled, while zeroing estimated launch times in the sortie UI.
+  - **Friendly Air Zero Launch/Recovery Cooldown:** Covers all friendly bases, carriers, and floatplane-equipped ships (enemies unaffected); zeroes launch cooldowns, adds no cooldown on normal recovery, clears existing friendly ship and base cooldowns when enabled, and updates launch-panel time previews to `0` live.
 - **Custom Command Points Adjustment:** Add or subtract any integer amount (negative values floor at `0`), with overflow protection.
 - **Base & Map Tools:** Reinforce friendly bases, safely capture non-friendly bases following native game rules, and set enemy bases on fire (per-base toggle that suppresses enemy airbase launches, saved per campaign); toggle full-map visibility (spotted contacts remain vanilla red, unspotted contacts appear in translucent amber-orange) and base radius rings.
-- **Carrier Air Wing Editor:** Independently configure aircraft types and counts (`0–999`) per slot on individual carriers with a searchable picker; blocks saving when aircraft are airborne or while the native air operations window is open to prevent state corruption.
+- **Carrier & Base Aircraft Editor ("Carrier / Base" Tab):** Automatically switches views based on whether a friendly carrier task force or friendly base is selected—carriers support per-slot aircraft type and count (`0–999`) editing, while friendly airfields support per-slot type editing with capacity display (keeping native airfield-level counts). Both share a validated global pool of registered aircraft with keyword search and include a **Restore Defaults** button; saving is blocked while aircraft are airborne or the native air operations window is open to prevent state corruption.
 
 ### Tactical Combat
 - **In-Battle Boosts (supports roster multi-selection; automatically restored after battle or before saving):**

@@ -207,6 +207,7 @@ namespace WotsExtendedTrainer
             if (String.IsNullOrEmpty(path)) return;
             using (var reader = File.OpenText(path))
                 extras.wotsTrainerShips = ShipSave.Read(reader.ReadLine());
+            foreach (ShipEdit ship in extras.wotsTrainerShips) AircraftRegistry.Supply(ship.aircraftTypes);
         }
 
         internal static string MakeToken(int instance)

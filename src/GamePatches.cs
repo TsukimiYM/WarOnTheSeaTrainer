@@ -334,6 +334,7 @@ namespace WotsExtendedTrainer
         private static void ResetMap()
         {
             BaseAirSuppression.Clear();
+            BaseAircraft.Clear();
             try { CampaignOverlay.Disable(); }
             catch (Exception error) { TrainerPlugin.ReportWarning("关闭战役地图覆盖层失败：" + error.Message); }
         }
