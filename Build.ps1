@@ -25,7 +25,7 @@ foreach ($path in $references) {
 }
 
 # Warn about unverified game assemblies without blocking compilation.
-$expected = 'FBF56B1F76811DC6D667AC25B12DA87AED1849C1DF97865A0ADAF98104B31A7D'
+$expected = '8491AE28D63B3BF3277A4EF1AB588D2F524CD6E70ECC2BA480E5C6E4D1D2D82F'
 $actual = (Get-FileHash -LiteralPath (Join-Path $managed 'Assembly-CSharp.dll') -Algorithm SHA256).Hash
 Write-Host "Assembly-CSharp.dll SHA-256: $actual"
 if ($actual -ne $expected) { Write-Warning "Expected $expected. Game compatibility is unverified." }

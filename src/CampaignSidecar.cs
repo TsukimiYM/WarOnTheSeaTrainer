@@ -29,6 +29,7 @@ namespace WotsTrainer109A
         public bool portShips;
         public bool carrierWeather;
         public bool carrierCooldown;
+        public List<string> baseWingRows = new List<string>();
         public List<string> suppressedEnemyBases = new List<string>();
         public List<FleetSensorEntry> enhancedFleets = new List<FleetSensorEntry>();
         public List<FlagEntry> extraFlags = new List<FlagEntry>();
@@ -173,7 +174,9 @@ namespace WotsTrainer109A
 
         internal static void ResetForNewCampaign()
         {
+            AircraftRegistry.ReleaseLookups();
             BaseAirSuppression.Clear();
+            BaseAirWing.Clear();
             UnitBoosts.ClearAll();
             LegacyTools.EnhancedFleets.Clear();
             LegacyTools.FastSolutions = false;
@@ -200,6 +203,7 @@ namespace WotsTrainer109A
                 if (TrainerPlugin.IsModuleActive(ModuleId.CarrierCooldown)) current.carrierCooldown = LegacyTools.FastLaunch;
                 if (TrainerPlugin.IsModuleActive(ModuleId.FleetSensors)) current.enhancedFleets = SnapshotFleets();
 
+                if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirWing)) current.baseWingRows = BaseAirWing.Save();
                 if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirSuppression))
                     current.suppressedEnemyBases = BaseAirSuppression.Snapshot();
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -232,6 +236,7 @@ namespace WotsTrainer109A
                 if (data == null || data.schemaVersion != 1) throw new FormatException("Unsupported campaign sidecar.");
                 if (data.extraFlags == null) data.extraFlags = new List<FlagEntry>();
                 Apply(data);
+                if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirWing)) BaseAirWing.Load(data.baseWingRows);
                 if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirSuppression))
                     BaseAirSuppression.Restore(data.suppressedEnemyBases);
                 if (TrainerPlugin.IsModuleActive(ModuleId.FleetSensors)) RestoreFleets(data.enhancedFleets);

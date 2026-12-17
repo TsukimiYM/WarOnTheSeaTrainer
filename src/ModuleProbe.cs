@@ -22,7 +22,9 @@ namespace WotsTrainer109A
         ManualAimLead,
         ManualDispersion,
         PlayerAirDefense,
-        BaseAirSuppression
+        BaseAirSuppression,
+        BaseAirWing,
+        AircraftRegistry
     }
 
     internal static class ModuleProbe
@@ -34,6 +36,17 @@ namespace WotsTrainer109A
                 switch (id)
                 {
                     case ModuleId.CampaignLifecycle: CheckCampaignLifecycle(); break;
+                    case ModuleId.AircraftRegistry:
+                        RequireMethod(typeof(EngagementManager), "BuildUnitDictionaries");
+                        RequireMethod(typeof(CampaignManager), "LoadCampaign", typeof(string));
+                        RequireFields(typeof(CampaignManager), "campaignData", "playerMobile");
+                        RequireFields(typeof(CampaignData), "playerMobileObjectSaveData", "playerAirScoutData");
+                        RequireFields(typeof(MobileMapObject), "type", "unitPrefabs");
+                        RequireFields(typeof(EngagementManager), "unitAirDictionary", "unitDataDictionary");
+                        RequireFields(typeof(AssetLoader), "fullPathLocations");
+                        RequireFields(typeof(UnitListData), "payloadDisplayNames", "payloadIndexes", "endurance", "resourceCost");
+                        break;
+                    case ModuleId.BaseAirWing: CheckBaseAirWing(); break;
                     case ModuleId.BaseAirSuppression: CheckBaseAirSuppression(); break;
                     case ModuleId.CampaignOverlay: CheckCampaignOverlay(); break;
                     case ModuleId.InputIsolation: CheckInputIsolation(); break;
@@ -84,6 +97,23 @@ namespace WotsTrainer109A
             RequireFields(typeof(GameObjectAnimator), "mobileMapObject");
             RequireFields(typeof(MobileMapObject), "mobileName", "unitPrefabs", "unitInstances", "currentFaction", "type");
             // The deletion hook is optional and checked during installation.
+        }
+
+        private static void CheckBaseAirWing()
+        {
+            var manager = typeof(CampaignManager);
+            var location = typeof(MapLocation);
+            RequireMethod(manager, "GetAirTypesAtLocation", location);
+            RequireMethod(manager, "GetMapLocationObject", typeof(string));
+            RequireMethod(manager, "CheckMapLandLoctionsAircraft", typeof(bool));
+            RequireMethod(manager, "CheckMapLandLoctionsAircraft", typeof(bool), location);
+            RequireMethod(manager, "CheckLocationTakeover", location);
+            RequireMethod(manager, "SwitchMapLocationFaction", location, typeof(int));
+            RequireFields(manager, "lastLandAircraft", "landMapLocations", "playerMobile", "aircraftPreparation");
+            RequireFields(location, "locationID", "currentFaction", "airfieldLevel", "aircraft0", "aircraft0Numbers", "inTheAir", "destroyedAir", "locationName");
+            RequireFields(typeof(CampaignInterface), "isSelectingAircraftType", "currentMapObject");
+            RequireFields(typeof(EngagementManager), "unitAirDictionary", "unitDataDictionary");
+            RequireFields(typeof(MobileMapObject), "type", "createdBy");
         }
 
         private static void CheckBaseAirSuppression()
@@ -225,18 +255,31 @@ namespace WotsTrainer109A
         {
             var ui = typeof(CampaignInterface);
             var manager = typeof(CampaignManager);
-            var fleet = typeof(MobileMapObject);
-            RequireMethod(ui, "CreateNewMobileObject", typeof(CampaignObjectType), fleet, typeof(Vector2),
+            var mmo = typeof(MobileMapObject);
+            var location = typeof(MapLocation);
+            RequireMethod(ui, "CreateNewMobileObject", typeof(CampaignObjectType), mmo, typeof(Vector2),
                 typeof(bool), typeof(List<string>), typeof(string));
             RequireMethod(ui, "SetAirStrikeDataText");
-            RequireMethod(ui, "GetShipHighlightedIndex");
-            RequireFields(ui, "shipRosters");
-            RequireMethod(manager, "SetAircraftReturnedToShip", fleet, fleet);
-            RequireMethod(manager, "SetAircraftReturnedToShip", fleet, fleet, typeof(bool));
-            RequireMethod(manager, "ApplyCooldownToAirLauncher", typeof(MapLocation), fleet, typeof(int), fleet);
-            RequireFields(manager, "playerMobile", "aircraftPreparation");
-            RequireFields(fleet, "aircraftCooldown", "createTimer", "createdBy", "createdByGOA", "cooldown", "speedLevel");
-            RequireFields(typeof(MapLocation), "aircraftCooldown");
+            RequireMethod(ui, "MoveMobileToDestination", typeof(GameObjectAnimator), typeof(Vector2), typeof(bool), typeof(bool));
+            RequireMethod(manager, "SetAircraftReturnedToShip", mmo, mmo);
+            RequireMethod(manager, "SetAircraftReturnedToShip", mmo, mmo, typeof(bool));
+            RequireMethod(manager, "SetAircraftReturnedToLocation", mmo, typeof(int), typeof(bool));
+            RequireMethod(manager, "ApplyCooldownToAirLauncher", location, mmo, typeof(int), mmo);
+            RequireMethod(manager, "GetMapLocationObject", typeof(string));
+            RequireMethod(manager, "GetShipMMOThatCreatedAir", mmo, typeof(int).MakeByRefType());
+            RequireMethod(manager, "RefreshAirData", mmo);
+            RequireMethod(manager, "GetMobileMapObjectSpeed", mmo);
+            RequireMethod(typeof(GameObjectAnimator), "Stop");
+            RequireFields(ui, "newTaskForce", "currentMapObject", "isSelectingAircraftType", "airStrikeDataText",
+                "prefabsToLaunch", "numberToLaunch", "payloadDropdown");
+            RequireFields(typeof(AutoPlayerManager), "autoPlayerMMO");
+            RequireFields(typeof(GameObjectAnimator), "type", "mobileMapObject");
+            RequireFields(manager, "playerMobile", "landMapLocations", "aircraftPreparation");
+            RequireFields(mmo, "type", "currentFaction", "unitPrefabs", "aircraftCooldown", "createTimer",
+                "createdBy", "createdByGOA", "cooldown", "speedLevel", "gameObjectAnimator", "endurance", "mapWaypoints");
+            RequireFields(location, "aircraftCooldown", "currentFaction", "gameObjectAnimator");
+            RequireFields(typeof(EngagementManager), "unitDataDictionary");
+            RequireFields(typeof(UnitData), "aircraftOnBoard");
         }
 
         private static void CheckCarrierWeather()

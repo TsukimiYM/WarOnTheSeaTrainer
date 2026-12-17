@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace WotsTrainer109A
 {
-    [BepInPlugin("TrainerDev", "War on the Sea Trainer 1.09A", "1.0.1")]
+    [BepInPlugin("TrainerDev", "War on the Sea Trainer 1.09A", "1.0.2")]
     [BepInProcess("WarOnTheSea.exe")]
     public sealed class TrainerPlugin : BaseUnityPlugin
     {
-        internal const string DisplayVersion = "1.0.1";
+        internal const string DisplayVersion = "1.0.2";
         private static TrainerPlugin instance;
         private const int WindowId = 109034;
         private Rect window = new Rect(40, 52, 560, 300);
@@ -39,12 +39,16 @@ namespace WotsTrainer109A
         private string[,] dispersionInputs;
         private Vector2 airScroll;
         private MobileMapObject editedFleet;
+        private MapLocation editedBase;
+        private BaseWingEntry baseDraft;
+        private int baseRevision;
+        private List<TrainerPanel.Choice> baseChoices;
+        private Vector2 baseScroll;
         private int carrierSlot = -1;
         private int carrierInstance;
         private string carrierPrefab = String.Empty;
         private List<string> aircraft = new List<string>();
         private List<string> counts = new List<string>();
-        private List<string> navalAircraft;
         private List<TrainerPanel.Choice> aircraftChoices;
         private bool visible;
         private bool ready;
@@ -68,12 +72,17 @@ namespace WotsTrainer109A
             if (IsModuleActive(ModuleId.CampaignLifecycle))
                 TryInstall(ModuleId.BaseAirSuppression, "TrainerDev.109A.baseAirSuppression", BaseAirSuppression.Install);
             else RecordSkipped(ModuleId.BaseAirSuppression, "Requires CampaignLifecycle.");
+            bool registry = TryInstall(ModuleId.AircraftRegistry, "TrainerDev.109A.airRegistry", AircraftRegistry.Install);
+            if (registry && IsModuleActive(ModuleId.CampaignLifecycle))
+                TryInstall(ModuleId.BaseAirWing, "TrainerDev.109A.baseWing", BaseAirWing.Install);
+            else RecordSkipped(ModuleId.BaseAirWing, "Requires campaign lifecycle and aircraft registry.");
             TryInstall(ModuleId.InputIsolation, "TrainerDev.109A.input", TrainerInput.Install);
             bool bridge = TryInstall(ModuleId.SaveAndBattleBridge, "TrainerDev.109A.core", GamePatches.InstallSaveAndBattle);
             TryInstall(ModuleId.FleetSensors, "TrainerDev.109A.fleetSensors", GamePatches.InstallFleetSensors);
             if (bridge)
             {
-                TryInstall(ModuleId.CarrierEditor, "TrainerDev.109A.airwing", CarrierTools.Install);
+                if (registry) TryInstall(ModuleId.CarrierEditor, "TrainerDev.109A.airwing", CarrierTools.Install);
+                else RecordSkipped(ModuleId.CarrierEditor, "Requires aircraft registry.");
                 TryInstall(ModuleId.PortShips, "TrainerDev.109A.port", delegate(Harmony h)
                 {
                     PortShips.Install(h);
@@ -85,11 +94,7 @@ namespace WotsTrainer109A
                 RecordSkipped(ModuleId.CarrierEditor, "Requires SaveAndBattleBridge.");
                 RecordSkipped(ModuleId.PortShips, "Requires SaveAndBattleBridge.");
             }
-            TryInstall(ModuleId.CarrierCooldown, "TrainerDev.109A.carrierCD", delegate(Harmony h)
-            {
-                CarrierCooldown.Install(h);
-                GamePatches.InstallFastLaunch(h);
-            });
+            TryInstall(ModuleId.CarrierCooldown, "TrainerDev.109A.carrierCD", CarrierCooldown.Install);
             TryInstall(ModuleId.CarrierWeather, "TrainerDev.109A.carrierWeather", CarrierWeather.Install);
             TryInstall(ModuleId.ManualAimLead, "TrainerDev.109A.manualAim", delegate(Harmony h)
             {
@@ -258,6 +263,8 @@ namespace WotsTrainer109A
         private void OnDestroy()
         {
             BaseAirSuppression.Clear();
+            BaseAirWing.Clear();
+            AircraftRegistry.ReleaseLookups();
             TrainerInput.CapturingHotkey = false;
             try { CampaignOverlay.Disable(); } catch (Exception error) { Report(error); }
             try { if (IsModuleActive(ModuleId.PortShips) && PortShips.Ready) PortShips.SetEnabled(false); } catch (Exception error) { Report(error); }
@@ -290,8 +297,10 @@ namespace WotsTrainer109A
                 if (displayedCampaign != FleetTools.Campaign)
                 {
                     displayedCampaign = FleetTools.Campaign;
+                    editedBase = null;
+                    baseDraft = null;
+                    baseChoices = null;
                     carrierSlot = -1;
-                    navalAircraft = null;
                     aircraftChoices = null;
                     panel.Close();
                 }
@@ -663,11 +672,66 @@ namespace WotsTrainer109A
             GUILayout.EndHorizontal();
         }
 
+        private void DrawBaseWing(MapLocation location)
+        {
+            var manager = CampaignManager.instance;
+            if (location != editedBase || baseRevision != BaseAirWing.Revision || !BaseAirWing.Matches(manager, location, baseDraft))
+            {
+                baseDraft = BaseAirWing.Draft(manager, location);
+                baseRevision = BaseAirWing.Revision;
+                baseChoices = AircraftRegistry.Choices();
+                editedBase = location;
+                baseScroll = Vector2.zero;
+                panel.Close();
+            }
+            GUILayout.Label(TrainerLocale.T("base_air.target_label") + " " + location.locationName);
+            GUILayout.Label(TrainerLocale.T("base_air.hint"), panel.Muted);
+            var draft = baseDraft;
+            baseScroll = GUILayout.BeginScrollView(baseScroll, GUILayout.Height(Mathf.Min(draft.types.Count, 6) * (panel.Row + 5) + 3));
+            for (int i = 0; i < draft.types.Count; ++i)
+            {
+                int row = i;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label((i + 1).ToString(CultureInfo.InvariantCulture), panel.Muted, GUILayout.Width(26));
+                panel.Select(TrainerCatalog.AircraftTitle(FleetTools.DisplayName(draft.types[i])), TrainerLocale.F("carrier.picker_slot_title", i + 1),
+                    baseChoices, draft.types[i], delegate(string plane)
+                    {
+                        if (location == LegacyTools.SelectedLocation() && draft == baseDraft && BaseAirWing.Matches(manager, location, draft))
+                            draft.types[row] = plane;
+                    }, "PlaneSearchInput");
+                int cap = location.aircraft0Numbers != null && i < location.aircraft0Numbers.Count ? location.aircraft0Numbers[i] : 0;
+                GUILayout.Label(cap + " " + TrainerLocale.T("carrier.unit_aircraft"), cap == 0 ? panel.Muted : GUI.skin.label,
+                    GUILayout.Width(TrainerLocale.IsCompactCjk ? 60 : 94));
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView();
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(TrainerLocale.T("airwing.restore")))
+                Run(delegate { BaseAirWing.Apply(location, draft, true); return TrainerLocale.F("base_air.msg.restored", location.locationName); });
+            if (GUILayout.Button(TrainerLocale.T("base_air.save_btn"), panel.Primary, GUILayout.MinWidth(235), GUILayout.ExpandWidth(false)))
+                Run(delegate { BaseAirWing.Apply(location, draft, false); return TrainerLocale.F("base_air.msg.updated", location.locationName); });
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawCarrier()
         {
-            if (!IsModuleActive(ModuleId.CarrierEditor) || !CarrierTools.Ready) { GUILayout.Label(TrainerLocale.T("carrier.patch_missing")); return; }
+            var location = LegacyTools.SelectedLocation();
             MobileMapObject fleet = FleetTools.SelectedFleet();
-            if (fleet == null) { GUILayout.Label(TrainerLocale.T("carrier.select_fleet")); return; }
+            if (location != editedBase || (editedFleet != null && fleet != editedFleet)) panel.Close();
+            if (location != editedBase) { editedBase = location; baseDraft = null; }
+            if (fleet != editedFleet) { editedFleet = fleet; carrierSlot = -1; }
+            if (fleet == null)
+            {
+                if (location == null || location.currentFaction != 0) { GUILayout.Label(TrainerLocale.T("carrier.select_fleet")); return; }
+                if (location.airfieldLevel <= 0) { panel.Close(); GUILayout.Label(TrainerLocale.T("base_air.no_airfield")); return; }
+                if (!IsModuleActive(ModuleId.BaseAirWing)) { GUILayout.Label(TrainerLocale.T("base_air.unavailable")); return; }
+                if (CampaignManager.instance == null || !BaseAirWing.CanShow(location)) { panel.Close(); GUILayout.Label(TrainerLocale.T("base_air.msg.invalid")); return; }
+                DrawBaseWing(location);
+                return;
+            }
+            if (!IsModuleActive(ModuleId.CarrierEditor) || !CarrierTools.Ready) { GUILayout.Label(TrainerLocale.T("carrier.patch_missing")); return; }
             if (fleet == editedFleet && carrierSlot >= 0 && CampaignManager.instance != null)
                 carrierSlot = CampaignManager.instance.GetIndexOfShipInMobileMapObject(fleet, carrierPrefab, carrierInstance);
             if (fleet != editedFleet || !CarrierTools.CanEdit(fleet, carrierSlot))
@@ -693,7 +757,7 @@ namespace WotsTrainer109A
                     int delimiter = choice.IndexOf('/');
                     int slot = CampaignManager.instance.GetIndexOfShipInMobileMapObject(fleet,
                         choice.Substring(delimiter + 1), FleetTools.InstanceFromToken(choice.Substring(0, delimiter)));
-                    if (CarrierTools.CanEdit(fleet, slot)) SelectCarrier(fleet, slot);
+                    if (CarrierTools.CanEdit(fleet, slot)) Run(delegate { SelectCarrier(fleet, slot); return String.Empty; });
                 });
             GUILayout.EndHorizontal();
             if (carrierSlot < 0) return;
@@ -719,6 +783,12 @@ namespace WotsTrainer109A
             GUILayout.Space(7);
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
+            if (GUILayout.Button(TrainerLocale.T("airwing.restore"))) Run(delegate
+            {
+                CarrierTools.RestoreDefault(fleet, carrierSlot);
+                SelectCarrier(fleet, carrierSlot);
+                return TrainerLocale.F("carrier.msg.restored", fleet.unitDisplayNames[carrierSlot]);
+            });
             if (GUILayout.Button(TrainerLocale.T("carrier.save_btn"), panel.Primary, GUILayout.MinWidth(235), GUILayout.ExpandWidth(false))) Run(delegate
             {
                 var numbers = new List<int>();
@@ -738,30 +808,17 @@ namespace WotsTrainer109A
 
         private void SelectCarrier(MobileMapObject fleet, int slot)
         {
-            Run(delegate
-            {
-                var types = CarrierTools.CurrentTypes(fleet, slot);
-                var quantities = CarrierTools.CurrentCounts(fleet, slot);
-                if (types.Count != quantities.Count) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.length_mismatch"));
-                if (navalAircraft == null)
-                {
-                    navalAircraft = CarrierTools.NavalAircraft();
-                    aircraftChoices = navalAircraft.ConvertAll(delegate(string id)
-                    {
-                        UnitData data = FleetTools.Data(id);
-                        return new TrainerPanel.Choice(id, TrainerCatalog.AircraftTitle(FleetTools.DisplayName(id)), "[" + id + "]",
-                            data == null ? String.Empty : data.unitDesignation + " " + data.unitSubtypeString);
-                    });
-                }
-                editedFleet = fleet;
-                carrierSlot = slot;
-                carrierPrefab = fleet.unitPrefabs[slot];
-                carrierInstance = fleet.unitInstances[slot];
-                aircraft = types;
-                counts = quantities.ConvertAll(delegate(int count) { return count.ToString(CultureInfo.InvariantCulture); });
-                airScroll = Vector2.zero;
-                return String.Empty;
-            });
+            var types = CarrierTools.CurrentTypes(fleet, slot);
+            var quantities = CarrierTools.CurrentCounts(fleet, slot);
+            if (types.Count != quantities.Count) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.length_mismatch"));
+            aircraftChoices = AircraftRegistry.Choices();
+            editedFleet = fleet;
+            carrierSlot = slot;
+            carrierPrefab = fleet.unitPrefabs[slot];
+            carrierInstance = fleet.unitInstances[slot];
+            aircraft = types;
+            counts = quantities.ConvertAll(delegate(int count) { return count.ToString(CultureInfo.InvariantCulture); });
+            airScroll = Vector2.zero;
         }
 
         private void Run(Func<string> action)

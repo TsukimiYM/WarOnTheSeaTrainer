@@ -70,12 +70,6 @@ namespace WotsTrainer109A
                 new[] { typeof(List<GameObjectAnimator>), typeof(List<GameObjectAnimator>) }, transpiler: "ScaleSearchGates");
         }
 
-        internal static void InstallFastLaunch(Harmony harmony)
-        {
-            Patch(harmony, typeof(CampaignManager), "ApplyCooldownToAirLauncher",
-                new[] { typeof(MapLocation), typeof(MobileMapObject), typeof(int), typeof(MobileMapObject) }, postfix: "ShortenReadyTime");
-        }
-
         private static void Patch(Harmony harmony, Type type, string name, Type[] args, string prefix = null, string postfix = null, string transpiler = null, string finalizer = null)
         {
             MethodInfo method = AccessTools.Method(type, name, args);
@@ -247,6 +241,7 @@ namespace WotsTrainer109A
         private static void ResetMap()
         {
             BaseAirSuppression.Clear();
+            BaseAirWing.Clear();
             LegacyTools.EnhancedFleets.Clear();
             try { CampaignOverlay.Disable(); }
             catch (Exception error) { TrainerPlugin.ReportWarning("关闭战役地图覆盖层失败：" + error.Message); }
@@ -375,19 +370,6 @@ namespace WotsTrainer109A
             return code;
         }
 
-        private static void ShortenReadyTime(MapLocation __0, MobileMapObject __1, int __2, MobileMapObject __3)
-        {
-            if (!LegacyTools.FastLaunch || __3 == null || __3.currentFaction != (int)Faction.Player) return;
-            if (__0 != null && __0.currentFaction == (int)Faction.Player) __0.aircraftCooldown = Mathf.Min(0.1f, __0.aircraftCooldown);
-            if (!FleetTools.IsPlayerSea(__1) || __2 < 0 || __2 >= __1.aircraftCooldown.Count) return;
-            if (__0 == null && CarrierCooldown.IsPlayerCarrier(__1, __2))
-            {
-                __1.aircraftCooldown[__2] = String.Empty;
-                return;
-            }
-            float time;
-            if (Single.TryParse(__1.aircraftCooldown[__2], out time) && time > 0.1f) __1.aircraftCooldown[__2] = 0.1f.ToString();
-        }
     }
 
     internal sealed class ClonedHull : MonoBehaviour

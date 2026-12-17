@@ -17,6 +17,8 @@
 /src/*
 !/src/AssemblyInfo.cs
 !/src/BaseAirSuppression.cs
+!/src/BaseAirWing.cs
+!/src/AircraftRegistry.cs
 !/src/CampaignOverlay.cs
 !/src/CampaignSidecar.cs
 !/src/CarrierCooldown.cs

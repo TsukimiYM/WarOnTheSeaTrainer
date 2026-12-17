@@ -3,108 +3,154 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using UnityEngine;
 using WorldMapStrategyKit;
 
 namespace WotsTrainer109A
 {
     internal static class CarrierCooldown
     {
-        private static readonly MethodInfo Preview = AccessTools.Method(typeof(CampaignInterface), "SetAirStrikeDataText");
+        private static readonly MethodInfo Preview = AccessTools.Method(typeof(CampaignInterface), "SetAirStrikeDataText", Type.EmptyTypes);
 
-        internal static void Install(Harmony patches)
+        internal static void Install(Harmony h)
         {
-            var air = typeof(MobileMapObject);
-            patches.Patch(AccessTools.Method(typeof(CampaignInterface), "CreateNewMobileObject"),
-                postfix: new HarmonyMethod(typeof(CarrierCooldown), "AfterCreation"));
-            patches.Patch(AccessTools.Method(typeof(CampaignManager), "SetAircraftReturnedToShip", new[] { air, air }),
-                postfix: new HarmonyMethod(typeof(CarrierCooldown), "AfterLanding"));
-            patches.Patch(AccessTools.Method(typeof(CampaignManager), "SetAircraftReturnedToShip", new[] { air, air, typeof(bool) }),
-                prefix: new HarmonyMethod(typeof(CarrierCooldown), "BeforeLegacyReturn"),
-                postfix: new HarmonyMethod(typeof(CarrierCooldown), "AfterLegacyReturn"));
-            patches.Patch(Preview, transpiler: new HarmonyMethod(typeof(CarrierCooldown), "PreviewTime"));
+            Type mmo = typeof(MobileMapObject);
+            Bind(h, typeof(CampaignInterface), "CreateNewMobileObject",
+                new[] { typeof(CampaignObjectType), mmo, typeof(Vector2), typeof(bool), typeof(List<string>), typeof(string) }, "AfterCreation");
+            Bind(h, typeof(CampaignInterface), "SetAirStrikeDataText", Type.EmptyTypes, transpiler: "PreviewTime");
+            Bind(h, typeof(CampaignManager), "ApplyCooldownToAirLauncher",
+                new[] { typeof(MapLocation), mmo, typeof(int), mmo }, "AfterLaunch");
+            Bind(h, typeof(CampaignManager), "SetAircraftReturnedToLocation",
+                new[] { mmo, typeof(int), typeof(bool) }, transpiler: "LocationRecovery");
+            Bind(h, typeof(CampaignManager), "SetAircraftReturnedToShip", new[] { mmo, mmo }, transpiler: "ShipRecovery");
+            Bind(h, typeof(CampaignManager), "SetAircraftReturnedToShip", new[] { mmo, mmo, typeof(bool) }, transpiler: "ShipRecovery");
         }
 
-        internal static bool IsPlayerCarrier(MobileMapObject fleet, int slot)
+        private static void Bind(Harmony h, Type type, string name, Type[] args, string postfix = null, string transpiler = null)
         {
-            var cm = CampaignManager.instance;
-            var catalog = EngagementManager.instance;
-            return cm != null && cm.playerMobile != null && FleetTools.IsPlayerSea(fleet) && slot >= 0 &&
-                fleet.unitPrefabs != null && fleet.aircraftCooldown != null &&
-                slot < fleet.unitPrefabs.Count && slot < fleet.aircraftCooldown.Count &&
-                fleet.gameObjectAnimator != null && fleet.gameObjectAnimator.mobileMapObject == fleet &&
-                cm.playerMobile.Contains(fleet.gameObjectAnimator) &&
-                catalog != null && catalog.unitDataDictionary != null && !String.IsNullOrEmpty(fleet.unitPrefabs[slot]) &&
-                FleetTools.Data(fleet.unitPrefabs[slot]) != null && Utilities.IsCarrier(fleet.unitPrefabs[slot]);
+            var target = AccessTools.Method(type, name, args);
+            if (target == null) throw new MissingMethodException(type.Name, name);
+            h.Patch(target, postfix: Hook(postfix), transpiler: Hook(transpiler));
         }
 
-        private static bool PlayerFlight(MobileMapObject air)
+        private static HarmonyMethod Hook(string method)
         {
-            int instance;
-            return air != null && air.type == (int)CampaignObjectType.Air && air.currentFaction == (int)Faction.Player &&
-                air.createdBy != null && air.createdBy.Count == 2 && Int32.TryParse(air.createdBy[1], out instance);
+            return method == null ? null : new HarmonyMethod(typeof(CarrierCooldown), method);
         }
 
-        // This runs once at the toggle edge, including when paused before the first Check1Min.
+        private static bool OwnBase(MapLocation value)
+        {
+            return value != null && value.currentFaction == (int)Faction.Player;
+        }
+
+        private static bool OwnAircraft(MobileMapObject value)
+        {
+            return value != null && value.currentFaction == (int)Faction.Player && value.type == (int)CampaignObjectType.Air;
+        }
+
+        private static bool OwnSlot(MobileMapObject fleet, int slot)
+        {
+            return FleetTools.IsPlayerSea(fleet) && fleet.aircraftCooldown != null && slot >= 0 && slot < fleet.aircraftCooldown.Count;
+        }
+
         internal static void SetEnabled(bool enabled)
         {
             LegacyTools.FastLaunch = enabled;
             var cm = CampaignManager.instance;
             var ui = CampaignInterface.instance;
-            if (cm == null || ui == null) return;
-            if (enabled && cm.playerMobile != null)
+            if (enabled && cm != null)
             {
-                foreach (var goa in cm.playerMobile)
-                {
-                    if (goa == null) continue;
-                    var mmo = goa.mobileMapObject;
-                    if (FleetTools.IsPlayerSea(mmo))
+                if (cm.landMapLocations != null)
+                    foreach (var location in cm.landMapLocations)
+                        if (OwnBase(location)) location.aircraftCooldown = 0f;
+                if (cm.playerMobile != null)
+                    foreach (var marker in cm.playerMobile)
                     {
-                        if (mmo.aircraftCooldown == null) continue;
-                        for (int i = 0; i < mmo.aircraftCooldown.Count; ++i)
-                            if (!String.IsNullOrEmpty(mmo.aircraftCooldown[i]) && IsPlayerCarrier(mmo, i))
-                                mmo.aircraftCooldown[i] = String.Empty;
+                        var mmo = marker == null ? null : marker.mobileMapObject;
+                        if (FleetTools.IsPlayerSea(mmo))
+                        {
+                            var db = EngagementManager.instance;
+                            if (mmo.aircraftCooldown == null || mmo.unitPrefabs == null || db == null || db.unitDataDictionary == null) continue;
+                            for (int slot = 0; slot < Math.Min(mmo.aircraftCooldown.Count, mmo.unitPrefabs.Count); slot++)
+                            {
+                                UnitData hull;
+                                string id = mmo.unitPrefabs[slot];
+                                if (!String.IsNullOrEmpty(id) && db.unitDataDictionary.TryGetValue(id, out hull) &&
+                                    hull != null && hull.aircraftOnBoard != null && hull.aircraftOnBoard.Count != 0)
+                                    mmo.aircraftCooldown[slot] = String.Empty;
+                            }
+                        }
+                        else if (ui != null && FinishPreparation(cm, marker, false))
+                        {
+                            if (mmo.endurance > 0f && mmo.mapWaypoints != null && mmo.mapWaypoints.Count != 0)
+                            {
+                                marker.Stop();
+                                ui.MoveMobileToDestination(marker, mmo.mapWaypoints[0], false, false);
+                            }
+                            if (ui.currentMapObject == marker) cm.RefreshAirData(mmo);
+                        }
                     }
-                    else if (Complete(cm, goa) && ui.currentMapObject == goa)
-                        cm.RefreshAirData(mmo);
-                }
             }
-            if (Preview != null && ui.isSelectingAircraftType && ui.shipRosters != null && ui.currentMapObject != null &&
-                ui.currentMapObject.type == 0 && ui.currentMapObject.mobileMapObject != null &&
-                ui.airStrikeDataText != null && ui.prefabsToLaunch != null && ui.numberToLaunch != null &&
-                ui.payloadDropdown != null && SkirmishManager.instance != null && EngagementManager.instance != null)
-                Preview.Invoke(ui, null);
+            if (ui != null && ui.isSelectingAircraftType && OwnSelection(ui) && ui.airStrikeDataText != null &&
+                ui.prefabsToLaunch != null && ui.numberToLaunch != null && ui.payloadDropdown != null &&
+                SkirmishManager.instance != null && EngagementManager.instance != null) Preview.Invoke(ui, null);
+        }
+
+        private static void AfterLaunch(MapLocation __0, MobileMapObject __1, int __2, MobileMapObject __3)
+        {
+            if (!LegacyTools.FastLaunch || !OwnAircraft(__3)) return;
+            if (__0 != null)
+            {
+                if (OwnBase(__0)) __0.aircraftCooldown = 0f;
+            }
+            else if (OwnSlot(__1, __2)) __1.aircraftCooldown[__2] = String.Empty;
         }
 
         private static void AfterCreation(CampaignInterface __instance, CampaignObjectType __0,
             MobileMapObject __1, bool __3, GameObjectAnimator __result)
         {
             if (!LegacyTools.FastLaunch || __3 || __0 != CampaignObjectType.Air || __result == null) return;
-            // Only the manual and automatic launch drafts. Weather splits also call this factory.
+            // Air groups recreated due to weather/splits are not new launches.
             if (__1 != __instance.newTaskForce &&
                 (AutoPlayerManager.instance == null || __1 != AutoPlayerManager.instance.autoPlayerMMO)) return;
-            Complete(CampaignManager.instance, __result);
+            FinishPreparation(CampaignManager.instance, __result, true);
         }
 
-        private static bool Complete(CampaignManager cm, GameObjectAnimator goa)
+        private static bool FinishPreparation(CampaignManager cm, GameObjectAnimator marker, bool newLaunch)
         {
-            var air = goa.mobileMapObject;
-            if (cm == null || cm.playerMobile == null || !PlayerFlight(air) || air.unitPrefabs == null ||
-                air.unitPrefabs.Count == 0 || !cm.playerMobile.Contains(goa)) return false;
-            int slot;
-            var fleet = cm.GetShipMMOThatCreatedAir(air, out slot);
-            if (!IsPlayerCarrier(fleet, slot)) return false;
+            var air = marker == null ? null : marker.mobileMapObject;
+            if (cm == null || cm.playerMobile == null || !OwnAircraft(air) || !cm.playerMobile.Contains(marker) ||
+                air.unitPrefabs == null || air.unitPrefabs.Count == 0 || air.createdBy == null ||
+                air.createdBy.Count == 0 || String.IsNullOrEmpty(air.createdBy[0])) return false;
 
-            // Auto-scout checks Count, including completed entries until the next minute.
-            List<MobileMapObject> queue;
-            string key = air.createdBy[0] + ";;" + air.createdBy[1];
-            if (cm.aircraftPreparation != null && cm.aircraftPreparation.TryGetValue(key, out queue) && queue != null)
+            string key = air.createdBy[0];
+            GameObjectAnimator origin;
+            if (air.createdBy.Count == 1)
             {
-                queue.Remove(air);
-                if (queue.Count == 0) cm.aircraftPreparation.Remove(key);
+                var location = cm.GetMapLocationObject(key);
+                if (!OwnBase(location) || location.gameObjectAnimator == null) return false;
+                origin = location.gameObjectAnimator;
+                if (newLaunch) location.aircraftCooldown = 0f;
             }
+            else
+            {
+                int id;
+                if (!Int32.TryParse(air.createdBy[1], out id)) return false;
+                int slot;
+                var fleet = cm.GetShipMMOThatCreatedAir(air, out slot);
+                if (!OwnSlot(fleet, slot) || fleet.gameObjectAnimator == null) return false;
+                origin = fleet.gameObjectAnimator;
+                key += ";;" + air.createdBy[1];
+                if (newLaunch) fleet.aircraftCooldown[slot] = String.Empty;
+            }
+
+            List<MobileMapObject> queue;
+            if (cm.aircraftPreparation != null && cm.aircraftPreparation.TryGetValue(key, out queue) &&
+                queue != null && queue.Remove(air) && queue.Count == 0) cm.aircraftPreparation.Remove(key);
+
             if (air.createTimer <= 0f) return false;
-            // Mirror Check1Min completion on the existing object. Never cancel or re-debit it.
-            air.createdByGOA = fleet.gameObjectAnimator;
+            // Same ready-state transition as the native queue, without cancel/refund/relaunch.
+            air.createdByGOA = origin;
             air.cooldown = -1f;
             air.createTimer = -1f;
             air.speedLevel = 7;
@@ -112,32 +158,83 @@ namespace WotsTrainer109A
             return true;
         }
 
-        private static void AfterLanding(MobileMapObject __0, MobileMapObject __1, bool __result)
+        private static IEnumerable<CodeInstruction> LocationRecovery(IEnumerable<CodeInstruction> instructions)
         {
-            if (LegacyTools.FastLaunch && __result) ClearReturnedSlot(__0, __1);
+            var field = AccessTools.Field(typeof(MapLocation), "aircraftCooldown");
+            var write = AccessTools.Method(typeof(CarrierCooldown), "WriteBaseRecovery");
+            int writes = 0;
+            foreach (var code in instructions)
+            {
+                if (code.opcode != OpCodes.Stfld || !Equals(code.operand, field))
+                {
+                    yield return code;
+                    continue;
+                }
+                ++writes;
+                yield return ReplacementStart(code);
+                yield return new CodeInstruction(OpCodes.Call, write);
+            }
+            if (writes != 1) throw new InvalidOperationException("Unexpected airfield recovery write layout.");
         }
 
-        private static void BeforeLegacyReturn(MobileMapObject __0, out bool __state)
+        private static CodeInstruction ReplacementStart(CodeInstruction original)
         {
-            // The three-argument overload can cancel preparation, changing createTimer in place.
-            __state = LegacyTools.FastLaunch && PlayerFlight(__0) && __0.createTimer <= 0f &&
-                (__0.payload.Count != 0 || __0.unitPrefabs.Count > 2);
+            var first = new CodeInstruction(OpCodes.Ldarg_1);
+            first.labels.AddRange(original.labels);
+            first.blocks.AddRange(original.blocks);
+            return first;
         }
 
-        private static void AfterLegacyReturn(MobileMapObject __0, MobileMapObject __1, bool __state)
+        private static void WriteBaseRecovery(MapLocation location, float seconds, MobileMapObject air)
         {
-            if (__state) ClearReturnedSlot(__0, __1);
+            if (!LegacyTools.FastLaunch || !OwnBase(location) || !OwnAircraft(air)) location.aircraftCooldown = seconds;
         }
 
-        private static void ClearReturnedSlot(MobileMapObject air, MobileMapObject fleet)
+        private static IEnumerable<CodeInstruction> ShipRecovery(IEnumerable<CodeInstruction> instructions)
         {
-            if (!PlayerFlight(air) || !FleetTools.IsPlayerSea(fleet)) return;
-            int slot = CampaignManager.instance.GetIndexOfShipInMobileMapObject(fleet, air.createdBy[0], Int32.Parse(air.createdBy[1]));
-            if (IsPlayerCarrier(fleet, slot)) fleet.aircraftCooldown[slot] = String.Empty;
+            var cooldown = AccessTools.Field(typeof(MobileMapObject), "aircraftCooldown");
+            var setItem = AccessTools.PropertySetter(typeof(List<string>), "Item");
+            var parse = AccessTools.Method(typeof(Single), "Parse", new[] { typeof(string) });
+            var write = AccessTools.Method(typeof(CarrierCooldown), "WriteShipRecovery");
+            var read = AccessTools.Method(typeof(CarrierCooldown), "ReadShipRecovery");
+            int loads = 0, writes = 0, reads = 0;
+            foreach (var code in instructions)
+            {
+                if (code.LoadsField(cooldown)) ++loads;
+                if (loads != 0 && code.Calls(setItem))
+                {
+                    ++writes;
+                    yield return ReplacementStart(code);
+                    yield return new CodeInstruction(OpCodes.Ldarg_2);
+                    yield return new CodeInstruction(OpCodes.Call, write);
+                }
+                else if (loads != 0 && code.Calls(parse))
+                {
+                    ++reads;
+                    yield return ReplacementStart(code);
+                    yield return new CodeInstruction(OpCodes.Ldarg_2);
+                    yield return new CodeInstruction(OpCodes.Call, read);
+                }
+                else yield return code;
+            }
+            if (loads != 4 || writes != 2 || reads != 1) throw new InvalidOperationException("Unexpected ship recovery write layout.");
         }
 
-        // The launch panel uses a separate 90 seconds per aircraft estimate. Keep the
-        // native localized format and endurance calculation, including when disabled.
+        private static bool SkipShipRecovery(MobileMapObject air, MobileMapObject fleet)
+        {
+            return LegacyTools.FastLaunch && OwnAircraft(air) && FleetTools.IsPlayerSea(fleet);
+        }
+
+        private static float ReadShipRecovery(string value, MobileMapObject air, MobileMapObject fleet)
+        {
+            return SkipShipRecovery(air, fleet) ? 0f : Single.Parse(value);
+        }
+
+        private static void WriteShipRecovery(List<string> cooldowns, int slot, string value, MobileMapObject air, MobileMapObject fleet)
+        {
+            if (!SkipShipRecovery(air, fleet)) cooldowns[slot] = value;
+        }
+
         private static IEnumerable<CodeInstruction> PreviewTime(IEnumerable<CodeInstruction> instructions)
         {
             int matches = 0;
@@ -149,34 +246,20 @@ namespace WotsTrainer109A
                 yield return new CodeInstruction(OpCodes.Ldarg_0);
                 yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(CarrierCooldown), "PreviewSeconds"));
             }
-            if (matches != 1) throw new InvalidOperationException("Unexpected air launch preview layout");
+            if (matches != 1) throw new InvalidOperationException("Unexpected air launch preview layout.");
+        }
+
+        private static bool OwnSelection(CampaignInterface ui)
+        {
+            var selected = ui.currentMapObject;
+            if (selected == null) return false;
+            return selected.type == (int)CampaignObjectType.Sea
+                ? FleetTools.IsPlayerSea(selected.mobileMapObject) : OwnBase(selected.GetComponent<MapLocation>());
         }
 
         private static float PreviewSeconds(float seconds, CampaignInterface ui)
         {
-            if (!LegacyTools.FastLaunch || ui == null || ui.currentMapObject == null || ui.currentMapObject.type != 0)
-                return seconds;
-            var fleet = ui.currentMapObject.mobileMapObject;
-            if (!FleetTools.IsPlayerSea(fleet) || fleet.unitPrefabs == null || ui.shipRosters == null ||
-                ui.shipRosters.Exists(roster => roster == null || roster.highlightToggle == null))
-                return seconds;
-            int slot = ui.GetShipHighlightedIndex();
-            var catalog = EngagementManager.instance;
-            if (slot == -1 && catalog != null && catalog.unitDataDictionary != null)
-            {
-                for (int i = fleet.unitPrefabs.Count - 1; i >= 0; --i)
-                {
-                    string prefab = fleet.unitPrefabs[i];
-                    UnitData hull;
-                    if (!String.IsNullOrEmpty(prefab) && catalog.unitDataDictionary.TryGetValue(prefab, out hull) &&
-                        hull != null && hull.aircraftOnBoard != null && hull.aircraftOnBoard.Count > 0)
-                    {
-                        slot = i;
-                        break;
-                    }
-                }
-            }
-            return IsPlayerCarrier(fleet, slot) ? 0f : seconds;
+            return LegacyTools.FastLaunch && ui != null && OwnSelection(ui) ? 0f : seconds;
         }
     }
 }

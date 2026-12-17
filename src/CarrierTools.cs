@@ -107,25 +107,6 @@ namespace WotsTrainer109A
                 Utilities.IsCarrier(fleet.unitPrefabs[slot]);
         }
 
-        internal static List<string> NavalAircraft()
-        {
-            var ids = new List<string>();
-            var database = EngagementManager.instance;
-            foreach (string ship in database.unitSeaDictionary.Keys)
-            {
-                UnitData hull = FleetTools.Data(ship);
-                if (hull == null) continue;
-                foreach (string aircraft in hull.aircraftOnBoard)
-                {
-                    UnitData plane = FleetTools.Data(aircraft);
-                    if (plane != null && plane.unitType == UnitType.Air && database.unitAirDictionary.ContainsKey(aircraft) && !ids.Contains(aircraft))
-                        ids.Add(aircraft);
-                }
-            }
-            ids.Sort(delegate(string left, string right) { return StringComparer.CurrentCulture.Compare(FleetTools.DisplayName(left), FleetTools.DisplayName(right)); });
-            return ids;
-        }
-
         internal static List<string> CurrentTypes(MobileMapObject fleet, int slot)
         {
             return new List<string>(ReadTypes(FleetTools.Data(fleet.unitPrefabs[slot]), fleet, slot));
@@ -136,7 +117,7 @@ namespace WotsTrainer109A
             return CampaignManager.instance.GetIntListFromString(fleet.currentAircraft[slot]);
         }
 
-        internal static void Apply(MobileMapObject fleet, int slot, List<string> types, List<int> counts)
+        private static void RequireSafeEdit(MobileMapObject fleet, int slot)
         {
             if (fleet == null || fleet != FleetTools.SelectedFleet() || !CanEdit(fleet, slot)) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.select_in_fleet"));
             if (CampaignInterface.instance.isSelectingAircraftType) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.close_airstrike_ui"));
@@ -151,18 +132,38 @@ namespace WotsTrainer109A
                     if (squadron != null && squadron.currentFaction == (int)Faction.Player && squadron.createdBy.Count >= 2 &&
                         squadron.createdBy[0] == ship && squadron.createdBy[1] == sourceIndex)
                         throw new InvalidOperationException(TrainerLocale.T("carrier.msg.preparing"));
+        }
 
+        internal static void RestoreDefault(MobileMapObject fleet, int slot)
+        {
+            RequireSafeEdit(fleet, slot);
+            var hull = FleetTools.Data(fleet.unitPrefabs[slot]);
+            string original = CampaignManager.instance.SetIntListToString(hull.aircraftTotal);
+            var edit = FleetTools.Find(fleet, slot);
+            if (edit != null)
+            {
+                edit.aircraftTypes = null;
+                edit.aircraftCapacity = null;
+            }
+            fleet.currentAircraft[slot] = original;
+            FleetTools.Refresh(fleet);
+        }
+
+        internal static void Apply(MobileMapObject fleet, int slot, List<string> types, List<int> counts)
+        {
+            RequireSafeEdit(fleet, slot);
+            var manager = CampaignManager.instance;
             List<string> original = CurrentTypes(fleet, slot);
-            List<string> naval = NavalAircraft();
             if (types.Count != original.Count || counts.Count != original.Count) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.slots_changed"));
             var unique = new HashSet<string>();
             for (int i = 0; i < types.Count; i++)
             {
-                if ((!naval.Contains(types[i]) && types[i] != original[i]) || !unique.Add(types[i]))
+                if ((!AircraftRegistry.Has(types[i]) && types[i] != original[i]) || !unique.Add(types[i]))
                     throw new InvalidOperationException(TrainerLocale.T("carrier.msg.duplicate_type"));
                 if (counts[i] < 0 || counts[i] > 999) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.count_range"));
             }
 
+            AircraftRegistry.Supply(types);
             var edit = FleetTools.GetOrRegister(fleet, slot);
             edit.aircraftTypes = new List<string>(types);
             edit.aircraftCapacity = new List<int>(counts);
