@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -141,6 +142,11 @@ namespace WotsTrainer109A
 
         public static string T(string key)
         {
+            // Consumable labels use Chinese and English.
+            // Do not let an older external localization for another language shadow English.
+            if (key != null && key.StartsWith("cons.", StringComparison.Ordinal) &&
+                !String.Equals(CurrentCode,"zh-CN", StringComparison.OrdinalIgnoreCase))
+                return Lookup("en", key) ?? key;
             return Lookup(CurrentCode, key) ?? Lookup("en", key) ?? Lookup("zh-CN", key) ?? key;
         }
 

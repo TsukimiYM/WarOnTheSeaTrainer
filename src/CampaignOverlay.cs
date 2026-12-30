@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using UnityEngine;
 using WorldMapStrategyKit;
 
@@ -9,6 +10,7 @@ namespace WotsTrainer109A
         private static CampaignInterface ui;
         private static CampaignManager manager;
         private static MeshRenderer fog;
+        private static GameObject fogViewport;
         private static bool fogWasEnabled;
         internal static bool Enabled { get; private set; }
 
@@ -71,9 +73,12 @@ namespace WotsTrainer109A
         internal static void HideFog(WMSK map)
         {
             if (!Enabled || ui == null || map == null || ui.map != map) return;
-            if (fog == null)
+            var viewport = map.renderViewport;
+            if (viewport != fogViewport || fog == null)
             {
-                var viewport = map.renderViewport;
+                if (fog != null) fog.enabled = fogWasEnabled;
+                fog = null;
+                fogViewport = viewport;
                 var layer = viewport == null ? null : viewport.transform.Find("FogOfWarLayer");
                 if (layer != null) fog = layer.GetComponent<MeshRenderer>();
                 if (fog != null) fogWasEnabled = fog.enabled;
@@ -88,6 +93,7 @@ namespace WotsTrainer109A
             Enabled = false;
             if (fog != null) fog.enabled = fogWasEnabled;
             fog = null;
+            fogViewport = null;
             if (ui != null && manager != null)
             {
                 foreach (var marker in manager.otherMobile)

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -80,7 +81,7 @@ namespace WotsTrainer109A
             return output;
         }
 
-        private static List<string> ReadTypes(UnitData hull, MobileMapObject fleet, int slot)
+        internal static List<string> ReadTypes(UnitData hull, MobileMapObject fleet, int slot)
         {
             ShipEdit edit = FleetTools.Find(fleet, slot);
             return edit != null && edit.aircraftTypes != null ? edit.aircraftTypes : hull.aircraftOnBoard;
@@ -92,7 +93,7 @@ namespace WotsTrainer109A
             return edit != null && edit.aircraftTypes != null ? edit.aircraftTypes : hull.aircraftOnBoard;
         }
 
-        private static List<int> ReadCapacity(UnitData hull, MobileMapObject fleet, int slot)
+        internal static List<int> ReadCapacity(UnitData hull, MobileMapObject fleet, int slot)
         {
             ShipEdit edit = FleetTools.Find(fleet, slot);
             return edit != null && edit.aircraftCapacity != null ? edit.aircraftCapacity : hull.aircraftTotal;
@@ -123,6 +124,7 @@ namespace WotsTrainer109A
             if (CampaignInterface.instance.isSelectingAircraftType) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.close_airstrike_ui"));
             string ship = fleet.unitPrefabs[slot];
             int id = fleet.unitInstances[slot];
+            WotsAirOps.ExtendedAirAdapter.Guard(WotsAirOps.AirPlatformId.ForShip(ship,id));
             CampaignManager manager = CampaignManager.instance;
             foreach (int airborne in manager.GetShipAircraftAlreadyInAir(ship, id, (int)Faction.Player))
                 if (airborne > 0) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.airborne"));
@@ -138,6 +140,8 @@ namespace WotsTrainer109A
         {
             RequireSafeEdit(fleet, slot);
             var hull = FleetTools.Data(fleet.unitPrefabs[slot]);
+            var id=WotsAirOps.AirPlatformId.ForShip(fleet.unitPrefabs[slot],fleet.unitInstances[slot]);var prior=CurrentTypes(fleet,slot);
+            WotsAirOps.ExtendedAirAdapter.GuardCollision(id,prior,hull.aircraftOnBoard);
             string original = CampaignManager.instance.SetIntListToString(hull.aircraftTotal);
             var edit = FleetTools.Find(fleet, slot);
             if (edit != null)
@@ -146,6 +150,7 @@ namespace WotsTrainer109A
                 edit.aircraftCapacity = null;
             }
             fleet.currentAircraft[slot] = original;
+            WotsAirOps.ExtendedAirAdapter.Edited(CampaignManager.instance,id,prior);
             FleetTools.Refresh(fleet);
         }
 
@@ -163,11 +168,14 @@ namespace WotsTrainer109A
                 if (counts[i] < 0 || counts[i] > 999) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.count_range"));
             }
 
+            var id=WotsAirOps.AirPlatformId.ForShip(fleet.unitPrefabs[slot],fleet.unitInstances[slot]);
+            WotsAirOps.ExtendedAirAdapter.GuardCollision(id,original,types);
             AircraftRegistry.Supply(types);
             var edit = FleetTools.GetOrRegister(fleet, slot);
             edit.aircraftTypes = new List<string>(types);
             edit.aircraftCapacity = new List<int>(counts);
             fleet.currentAircraft[slot] = manager.SetIntListToString(counts);
+            WotsAirOps.ExtendedAirAdapter.Edited(manager,id,original);
             FleetTools.Refresh(fleet);
         }
     }

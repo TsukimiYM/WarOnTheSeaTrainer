@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -108,6 +109,18 @@ namespace WotsTrainer109A
         private static Dictionary<string, UnitListData> nativeRoster;
         private static CampaignData rosterOwner;
         private static bool extendedFilters;
+
+        internal static bool TryLookupGlobalSea(string id, out UnitListData entry)
+        {
+            if (!String.IsNullOrEmpty(id))
+            {
+                if (ownedLookup != null && ownedLookup.TryGetValue(id, out entry) && entry != null) return true;
+                if (Catalogue.TryGetValue(id, out entry) && entry != null) return true;
+                if (Registered.TryGetValue(id, out entry) && entry != null) return true;
+            }
+            entry = null;
+            return false;
+        }
 
         private static string ResourcePath(string relative)
         {
@@ -241,6 +254,11 @@ namespace WotsTrainer109A
             extendedFilters = extend;
             __instance.nationFilterIndex = 0;
             __instance.subtypeFilter.ClearOptions();
+        }
+
+        internal static List<string> ActiveSeaOrder(EngagementManager db)
+        {
+            return Recruiting(db) ? Order : (db != null ? db.unitSeaOrderList : null);
         }
 
         private static List<string> PlayerOrder(EngagementManager db)

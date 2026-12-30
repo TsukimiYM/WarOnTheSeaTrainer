@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -74,7 +75,7 @@ namespace WotsTrainer109A
 
         private static bool ObjectLaunch(CampaignInterface __instance, MobileMapObject __0, ref bool __result)
         {
-            if (!Enabled || (!SelectedCarrier(__instance, __0) && !CarrierFlight(__0))) return true;
+            if (!Enabled || (!WotsAirOps.ExtendedAirAdapter.CheckingPanelOrigin && !SelectedCarrier(__instance, __0) && !CarrierFlight(__0))) return true;
             __result = true;
             return false;
         }

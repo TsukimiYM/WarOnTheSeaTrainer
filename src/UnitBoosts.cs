@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -24,17 +25,14 @@ namespace WotsTrainer109A
         internal static ConfigEntry<float> VisualFloorKm;
         internal static ConfigEntry<float> EsmFloor;
 
-        private static readonly List<ConfigEntry<float>> settings = new List<ConfigEntry<float>>();
         private static readonly Dictionary<int, UnitRecord> records = new Dictionary<int, UnitRecord>();
         private static readonly FieldInfo[] mountFields = typeof(MountData).GetFields(
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
         private static ConfigEntry<float> Bind(ConfigFile config, string name, float value, float min, float max, string description)
         {
-            var entry = config.Bind("CombatBoost", name, value,
+            return config.Bind("CombatBoost", name, value,
                 new ConfigDescription(description, new AcceptableValueRange<float>(min, max)));
-            settings.Add(entry);
-            return entry;
         }
 
         internal static void BindConfig(ConfigFile config)
@@ -43,7 +41,6 @@ namespace WotsTrainer109A
             config.SaveOnConfigSet = false;
             try
             {
-                settings.Clear();
                 WeaponFireRateMultiplier = Bind(config, nameof(WeaponFireRateMultiplier), 3f, 1f, 20f, "武器射速倍率");
                 WeaponMinReloadSeconds = Bind(config, nameof(WeaponMinReloadSeconds), 0.25f, 0.1f, 5f, "最短装填时间（秒）");
                 WeaponAmmoMultiplier = Bind(config, nameof(WeaponAmmoMultiplier), 5f, 1f, 50f, "弹量倍率");
@@ -61,19 +58,6 @@ namespace WotsTrainer109A
             finally { config.SaveOnConfigSet = autoSave; }
         }
 
-        internal static void ResetDefaults(ConfigFile config)
-        {
-            bool autoSave = config.SaveOnConfigSet;
-            config.SaveOnConfigSet = false;
-            try
-            {
-                foreach (ConfigEntry<float> entry in settings) entry.Value = (float)entry.DefaultValue;
-                config.Save();
-            }
-            finally { config.SaveOnConfigSet = autoSave; }
-            ReapplyActiveUnits();
-        }
-
         private sealed class UnitRecord
         {
             internal readonly Unit Unit;
@@ -88,6 +72,16 @@ namespace WotsTrainer109A
             {
                 return kind == BoostKind.Weapon ? WeaponActive :
                     kind == BoostKind.Mobility ? MobilityActive : SensorActive;
+            }
+        }
+
+        internal static bool WeaponEnhancementActive
+        {
+            get
+            {
+                foreach (UnitRecord record in records.Values)
+                    if (record.WeaponActive && LegacyTools.IsPlayer(record.Unit)) return true;
+                return false;
             }
         }
 
@@ -147,6 +141,7 @@ namespace WotsTrainer109A
 
         internal static void ApplyWeapon(Unit unit, bool enabled)
         {
+            if (enabled && (MainGunReload.Active || ConsumableInventory.HasUsage(unit))) return;
             UnitRecord record = RecordFor(unit, enabled);
             if (record == null || record.WeaponActive == enabled) return;
             if (record.Weapons == null) record.Weapons = new WeaponSnapshot(unit);
@@ -316,6 +311,7 @@ namespace WotsTrainer109A
                 foreach (FieldInfo field in mountFields)
                     if (!field.IsInitOnly) field.SetValue(data, field.GetValue(source));
                 mount.mountData = data;
+                ConsumablePrecision.OnBoostCopy(mount, source, data);
             }
 
             private static void ClampTimers(float[] timers, float limit)

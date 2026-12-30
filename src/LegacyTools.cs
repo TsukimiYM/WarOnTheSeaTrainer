@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -73,10 +74,10 @@ namespace WotsTrainer109A
             if (!ReferenceEquals(activeCombat, currentCombat))
             {
                 UnitBoosts.ClearAll();
+                AirControlState.Reset();
                 activeCombat = currentCombat;
                 AutoRepair = false;
                 FastSolutions = false;
-                PlayerAirDefense.Enabled = false;
                 nextRepairTimestamp = 0f;
             }
         }
@@ -751,16 +752,6 @@ namespace WotsTrainer109A
                 InvokeTakeOverMapLocation,
                 RefreshSelectedMapObject,
                 RefreshBaseRangeOverlayIfVisible);
-        }
-
-        internal static string CaptureLocation(
-            CampaignManager manager,
-            MapLocation location,
-            Action<CampaignManager, MapLocation, bool> takeOverAction,
-            Action refreshSelection,
-            Func<bool> refreshOverlay)
-        {
-            return CaptureLocation(manager, location, null, takeOverAction, refreshSelection, refreshOverlay);
         }
 
         internal static string CaptureLocation(

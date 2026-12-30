@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -182,6 +183,7 @@ namespace WotsTrainer109A
                 throw new InvalidOperationException(TrainerLocale.T("base_air.msg.invalid"));
             if (CampaignInterface.instance.isSelectingAircraftType)
                 throw new InvalidOperationException(TrainerLocale.T("carrier.msg.close_airstrike_ui"));
+            WotsAirOps.ExtendedAirAdapter.Guard(WotsAirOps.AirPlatformId.ForAirfield(location.locationID));
             int n = location.aircraft0.Count;
             if (location.aircraft0Numbers == null || location.aircraft0Numbers.Count != n ||
                 location.destroyedAir == null || location.destroyedAir.Count != n ||
@@ -210,6 +212,8 @@ namespace WotsTrainer109A
             var before = Draft(manager, location);
             var target = reset ? location.aircraft0 : draft.types;
             if (!reset && !Valid(target, before.native)) throw new InvalidOperationException(TrainerLocale.T("carrier.msg.duplicate_type"));
+            var id=WotsAirOps.AirPlatformId.ForAirfield(location.locationID);
+            WotsAirOps.ExtendedAirAdapter.GuardCollision(id,before.types,target);
             if (Same(target, before.native)) edits.Remove(location.locationID);
             else
             {
@@ -220,6 +224,7 @@ namespace WotsTrainer109A
             }
             for (int i = 0; i < target.Count; ++i)
                 if (target[i] != before.types[i]) location.destroyedAir[i] = 0;
+            WotsAirOps.ExtendedAirAdapter.Edited(manager,id,before.types);
             ++Revision;
         }
     }

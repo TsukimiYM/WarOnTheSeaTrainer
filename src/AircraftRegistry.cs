@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +12,12 @@ namespace WotsTrainer109A
     {
         [Serializable]
         private sealed class Header { public string equivalentModelPath = null; }
+        [Serializable]
+        private sealed class PayloadRecord
+        {
+            public string weaponTypeString = null;
+            public List<string> ammunitionPrefabString = null;
+        }
         private static readonly Dictionary<string, UnitListData> catalogue = new Dictionary<string, UnitListData>(StringComparer.Ordinal);
         private static readonly Dictionary<string, UnitListData> supplied = new Dictionary<string, UnitListData>(StringComparer.Ordinal);
         private static Dictionary<string, UnitListData> destination;
@@ -61,11 +68,34 @@ namespace WotsTrainer109A
             }
         }
 
-        private static bool FilesPresent(string id)
+        private static bool FilesPresent(string id, UnitListData row)
         {
             string dir = "unit/air/" + id + "/", stem = dir + id;
             string model = Resolve(stem + "_model.txt");
-            if (model == null || Resolve(stem + "_data.txt") == null || Resolve(stem + "_r.png") == null) return false;
+            string dataFile = Resolve(stem + "_data.txt");
+            if (model == null || dataFile == null || Resolve(stem + "_r.png") == null) return false;
+            int names = row.payloadDisplayNames.Count, indexes = row.payloadIndexes.Count;
+            if (indexes != names)
+            {
+                // Campaign launch treats the last display option as unarmed, without reading its index.
+                // Support only the observed sequential layouts; ignore unused trailing indices.
+                if (names < 2 || indexes < names - 1 || indexes > names + 2 || row.endurance.Count < names) return false;
+                using (var data = File.OpenText(dataFile))
+                {
+                    data.ReadLine(); // Unit header, followed by one record per payload.
+                    for (int i = 0; i < names; i++)
+                    {
+                        if (String.IsNullOrEmpty(row.payloadDisplayNames[i]) || !(row.endurance[i] > 0f) || Single.IsInfinity(row.endurance[i])) return false;
+                        if (i == names - 1) break;
+                        if (row.payloadIndexes[i] != i.ToString(System.Globalization.CultureInfo.InvariantCulture)) return false;
+                        string line = data.ReadLine();
+                        if (String.IsNullOrEmpty(line)) return false;
+                        var payload = new PayloadRecord();
+                        JsonUtility.FromJsonOverwrite(line, payload);
+                        if (String.IsNullOrEmpty(payload.weaponTypeString) || payload.ammunitionPrefabString == null || payload.ammunitionPrefabString.Count == 0) return false;
+                    }
+                }
+            }
             using (var reader = File.OpenText(model))
             {
                 string first = reader.ReadLine();
@@ -94,8 +124,8 @@ namespace WotsTrainer109A
                 if (row == null || !row.isAvailable || !Identifier(item.Key) || item.Key != row.unitID ||
                     !__instance.unitDataDictionary.TryGetValue(item.Key, out data) || data == null || data.unitType != UnitType.Air ||
                     row.payloadDisplayNames == null || row.payloadDisplayNames.Count == 0 || row.payloadIndexes == null ||
-                    row.payloadIndexes.Count != row.payloadDisplayNames.Count || row.endurance == null || row.endurance.Count == 0) continue;
-                try { if (FilesPresent(item.Key)) catalogue.Add(item.Key, row); }
+                    row.endurance == null || row.endurance.Count == 0) continue;
+                try { if (FilesPresent(item.Key, row)) catalogue.Add(item.Key, row); }
                 catch (Exception ex) { TrainerPlugin.ReportWarning("Ignoring incomplete air unit " + item.Key + ": " + ex.Message); }
             }
         }

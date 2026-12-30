@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -15,8 +16,8 @@ namespace WotsTrainer109A
         internal static void Install(Harmony h)
         {
             Type mmo = typeof(MobileMapObject);
-            Bind(h, typeof(CampaignInterface), "CreateNewMobileObject",
-                new[] { typeof(CampaignObjectType), mmo, typeof(Vector2), typeof(bool), typeof(List<string>), typeof(string) }, "AfterCreation");
+            var creation = ModuleProbe.ResolveCarrierCreation();
+            h.Patch(creation, postfix: Hook(creation.GetParameters().Length == 7 ? nameof(AfterCreation7) : nameof(AfterCreation6)));
             Bind(h, typeof(CampaignInterface), "SetAirStrikeDataText", Type.EmptyTypes, transpiler: "PreviewTime");
             Bind(h, typeof(CampaignManager), "ApplyCooldownToAirLauncher",
                 new[] { typeof(MapLocation), mmo, typeof(int), mmo }, "AfterLaunch");
@@ -56,6 +57,7 @@ namespace WotsTrainer109A
         internal static void SetEnabled(bool enabled)
         {
             LegacyTools.FastLaunch = enabled;
+            if(enabled && WotsAirOps.AirOpsCampaignBridge.IsInitialized) WotsAirOps.ExtendedAirAdapter.FinishAlreadyRunning(WotsAirOps.AirOpsCampaignBridge.Ledger);
             var cm = CampaignManager.instance;
             var ui = CampaignInterface.instance;
             if (enabled && cm != null)
@@ -106,14 +108,26 @@ namespace WotsTrainer109A
             else if (OwnSlot(__1, __2)) __1.aircraftCooldown[__2] = String.Empty;
         }
 
-        private static void AfterCreation(CampaignInterface __instance, CampaignObjectType __0,
+        private static void AfterCreation7(CampaignInterface __instance, CampaignObjectType __1,
+            MobileMapObject __2, bool __4, GameObjectAnimator __result)
+        {
+            HandleCreation(__instance, __1, __2, __4, __result);
+        }
+
+        private static void AfterCreation6(CampaignInterface __instance, CampaignObjectType __0,
             MobileMapObject __1, bool __3, GameObjectAnimator __result)
         {
-            if (!LegacyTools.FastLaunch || __3 || __0 != CampaignObjectType.Air || __result == null) return;
+            HandleCreation(__instance, __0, __1, __3, __result);
+        }
+
+        private static void HandleCreation(CampaignInterface ui, CampaignObjectType type,
+            MobileMapObject mmo, bool isLoading, GameObjectAnimator result)
+        {
+            if (!LegacyTools.FastLaunch || isLoading || type != CampaignObjectType.Air || result == null) return;
             // Air groups recreated due to weather/splits are not new launches.
-            if (__1 != __instance.newTaskForce &&
-                (AutoPlayerManager.instance == null || __1 != AutoPlayerManager.instance.autoPlayerMMO)) return;
-            FinishPreparation(CampaignManager.instance, __result, true);
+            if (mmo != ui.newTaskForce &&
+                (AutoPlayerManager.instance == null || mmo != AutoPlayerManager.instance.autoPlayerMMO)) return;
+            FinishPreparation(CampaignManager.instance, result, true);
         }
 
         private static bool FinishPreparation(CampaignManager cm, GameObjectAnimator marker, bool newLaunch)

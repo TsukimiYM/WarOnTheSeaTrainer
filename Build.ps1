@@ -28,7 +28,8 @@ foreach ($path in $references) {
 $expected = '8491AE28D63B3BF3277A4EF1AB588D2F524CD6E70ECC2BA480E5C6E4D1D2D82F'
 $actual = (Get-FileHash -LiteralPath (Join-Path $managed 'Assembly-CSharp.dll') -Algorithm SHA256).Hash
 Write-Host "Assembly-CSharp.dll SHA-256: $actual"
-if ($actual -ne $expected) { Write-Warning "Expected $expected. Game compatibility is unverified." }
+$checkedHosts = @($expected,'6FCA0291C3412D0F4C0CF33F2C3AEB09BF2401D0F010C4C8E34C9F357C3FC5B8','5BEECFDE4438F1E16F18C91306A8A165F3761A3D45670FC786948A1E9B624AAD')
+if ($actual -notin $checkedHosts) { Write-Warning "Expected $expected. Game compatibility is unverified." }
 
 $sdk = dotnet --list-sdks | Select-Object -Last 1
 if ($sdk -notmatch '^(\S+) \[(.+)\]$') { throw 'Install a .NET SDK with Roslyn.' }
@@ -36,7 +37,7 @@ $compiler = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
 if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw "Missing compiler: $compiler" }
 
 $src = Join-Path $PSScriptRoot 'src'
-$sources = (Get-ChildItem -LiteralPath $src -File -Filter '*.cs' | Sort-Object Name).FullName
+$sources = (Get-ChildItem -LiteralPath $src -Recurse -File -Filter '*.cs' | Sort-Object Name).FullName
 if (!$sources) { throw "No C# sources in $src" }
 $localeFiles = Get-ChildItem (Join-Path $PSScriptRoot 'locales') -File -Filter '*.lang' | Sort-Object Name
 if (!$localeFiles) { throw 'No language files in locales' }
@@ -46,6 +47,12 @@ foreach ($lf in $legalFiles) {
     if (!(Test-Path -LiteralPath $lf -PathType Leaf)) { throw "Missing legal file: $lf" }
 }
 $resArgs += @($legalFiles | ForEach-Object { "/resource:$_,WotsTrainer109A.legal.$([System.IO.Path]::GetFileName($_))" })
+$iconDir = Join-Path $PSScriptRoot 'assets\icons\consumables'
+foreach ($name in 'dc','repair','aux_aa','aux_secondary','sea_search','engine_boost','smoke','torpedo_boost','surveillance_radar','main_reload','emergency_engine') {
+    $icon = Join-Path $iconDir "$name.png"
+    if (!(Test-Path -LiteralPath $icon -PathType Leaf)) { throw "Missing consumable icon: $icon" }
+    $resArgs += "/resource:$icon,WotsTrainer109A.assets.icons.consumables.$name.png"
+}
 
 $refs = @($references | ForEach-Object { "/r:$_" })
 $out = Join-Path $PSScriptRoot 'dist'

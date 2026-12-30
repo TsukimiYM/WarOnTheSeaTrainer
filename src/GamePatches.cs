@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,6 +16,37 @@ namespace WotsTrainer109A
     {
         [ThreadStatic] private static ShipEdit buildingShip;
         private static readonly FieldInfo[] HullFields = typeof(UnitData).GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        private static readonly Dictionary<MobileMapObject, FleetSensorFields> FleetSensorOriginals = new Dictionary<MobileMapObject, FleetSensorFields>();
+
+        private struct FleetSensorFields
+        {
+            private readonly float visual, surfaceBase, airBase, passiveSonar, surfaceTotal, airTotal;
+
+            internal FleetSensorFields(MobileMapObject fleet)
+            {
+                visual = fleet.visualBaseRange;
+                surfaceBase = fleet.surfaceDetectionBaseRange;
+                airBase = fleet.airDetectionBaseRange;
+                passiveSonar = fleet.passiveSonarBaseRange;
+                surfaceTotal = fleet.surfaceDetectionTotalRange;
+                airTotal = fleet.airDetectionTotalRange;
+            }
+
+            internal void Put(MobileMapObject fleet)
+            {
+                fleet.visualBaseRange = visual;
+                fleet.surfaceDetectionBaseRange = surfaceBase;
+                fleet.airDetectionBaseRange = airBase;
+                fleet.passiveSonarBaseRange = passiveSonar;
+                fleet.surfaceDetectionTotalRange = surfaceTotal;
+                fleet.airDetectionTotalRange = airTotal;
+            }
+        }
+
+        internal static void ClearFleetSensorOriginals()
+        {
+            FleetSensorOriginals.Clear();
+        }
 
         internal static void InstallLifecycle(Harmony harmony)
         {
@@ -65,7 +97,12 @@ namespace WotsTrainer109A
 
         internal static void InstallFleetSensors(Harmony harmony)
         {
-            Patch(harmony, typeof(CampaignManager), "SetMobileMapObjectSensors", new[] { typeof(MobileMapObject) }, postfix: "BoostFleetSensors");
+            Patch(harmony, typeof(CampaignManager), "SetMobileMapObjectSensors", new[] { typeof(MobileMapObject) },
+                postfix: "BoostFleetSensors", transpiler: "CaptureFleetSensors");
+            Patch(harmony, typeof(CampaignManager), "GetGOADataForMobileMapObject", new[] { typeof(GameObjectAnimator) },
+                transpiler: "WrapFleetSensorJson");
+            Patch(harmony, typeof(CampaignManager), "GetGOADataForMobileMapObject",
+                new[] { typeof(GameObjectAnimator), typeof(List<GameObjectAnimator>) }, transpiler: "WrapFleetSensorJson");
             Patch(harmony, typeof(CampaignManager), "CheckMobileSpotMobile",
                 new[] { typeof(List<GameObjectAnimator>), typeof(List<GameObjectAnimator>) }, transpiler: "ScaleSearchGates");
         }
@@ -240,15 +277,18 @@ namespace WotsTrainer109A
 
         private static void ResetMap()
         {
+            DirectCargo.ResetMode();
             BaseAirSuppression.Clear();
             BaseAirWing.Clear();
             LegacyTools.EnhancedFleets.Clear();
+            ClearFleetSensorOriginals();
             try { CampaignOverlay.Disable(); }
             catch (Exception error) { TrainerPlugin.ReportWarning("关闭战役地图覆盖层失败：" + error.Message); }
         }
 
         private static void BeforeStartCampaign(string __0)
         {
+            DirectCargo.ResetMode();
             if (String.IsNullOrEmpty(__0)) CampaignSidecar.ResetForNewCampaign();
             else ResetMap();
         }
@@ -265,6 +305,7 @@ namespace WotsTrainer109A
 
         private static void RestoreCombatUnits()
         {
+            MainGunReload.Disable();
             UnitBoosts.RestoreAllUnits();
         }
 
@@ -276,6 +317,7 @@ namespace WotsTrainer109A
 
         private static void BeforeQuitCampaign()
         {
+            DirectCargo.ResetMode();
             CampaignSidecar.ResetToMenu();
         }
 
@@ -319,6 +361,79 @@ namespace WotsTrainer109A
             {
                 float value = FleetSensorMultiplier != null ? FleetSensorMultiplier.Value : 10f;
                 return value >= 1f && value <= 100f ? value : 10f;
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> CaptureFleetSensors(IEnumerable<CodeInstruction> instructions)
+        {
+            MethodInfo record = AccessTools.Method(typeof(GamePatches), "RecordFleetSensors", new[] { typeof(MobileMapObject) });
+            int count = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                if (instruction.opcode == OpCodes.Ret)
+                {
+                    var loadArg = new CodeInstruction(OpCodes.Ldarg_1);
+                    loadArg.labels.AddRange(instruction.labels);
+                    instruction.labels.Clear();
+                    loadArg.blocks.AddRange(instruction.blocks);
+                    instruction.blocks.Clear();
+                    yield return loadArg;
+                    yield return new CodeInstruction(OpCodes.Call, record);
+                    count++;
+                }
+                yield return instruction;
+            }
+            if (count == 0) throw new InvalidOperationException("No native return in SetMobileMapObjectSensors.");
+        }
+
+        private static void RecordFleetSensors(MobileMapObject fleet)
+        {
+            if (object.ReferenceEquals(fleet, null)) return;
+            if (LegacyTools.IsFleetSensorEnhanced(fleet)) FleetSensorOriginals[fleet] = new FleetSensorFields(fleet);
+            else FleetSensorOriginals.Remove(fleet);
+        }
+
+        private static IEnumerable<CodeInstruction> WrapFleetSensorJson(IEnumerable<CodeInstruction> instructions)
+        {
+            MethodInfo unityToJson = AccessTools.Method(typeof(JsonUtility), "ToJson", new[] { typeof(object) });
+            MethodInfo cleanToJson = AccessTools.Method(typeof(GamePatches), "CleanFleetSensorJson", new[] { typeof(object) });
+            if (unityToJson == null || cleanToJson == null)
+                throw new MissingMethodException("JsonUtility.ToJson(object)");
+            int count = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                if ((instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) &&
+                    unityToJson.Equals(instruction.operand))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = cleanToJson;
+                    count++;
+                }
+                yield return instruction;
+            }
+            if (count != 1) throw new InvalidOperationException("Unexpected JsonUtility.ToJson call count in GetGOADataForMobileMapObject: " + count);
+        }
+
+        private static string CleanFleetSensorJson(object target)
+        {
+            MobileMapObject fleet = target as MobileMapObject;
+            if (object.ReferenceEquals(fleet, null)) return JsonUtility.ToJson(target);
+            FleetSensorFields clean;
+            if (!FleetSensorOriginals.TryGetValue(fleet, out clean))
+            {
+                if (LegacyTools.IsFleetSensorEnhanced(fleet))
+                    throw new InvalidOperationException("Enabled fleet lacks a native sensor snapshot; refusing to write a contaminated save.");
+                return JsonUtility.ToJson(target);
+            }
+            FleetSensorFields live = new FleetSensorFields(fleet);
+            try
+            {
+                clean.Put(fleet);
+                return JsonUtility.ToJson(target);
+            }
+            finally
+            {
+                live.Put(fleet);
             }
         }
 

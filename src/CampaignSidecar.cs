@@ -1,3 +1,4 @@
+// Copyright (C) 2026 TsukimiYM | GPL-3.0-only with Host Application Linking Exception (see LICENSE and LICENSE-EXCEPTION.md)
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -38,13 +39,6 @@ namespace WotsTrainer109A
     internal static class CampaignSidecar
     {
         private static SidecarData current = new SidecarData();
-
-        internal static bool GetExtraFlag(string key, bool defaultValue)
-        {
-            foreach (FlagEntry entry in current.extraFlags)
-                if (entry.key == key) return entry.value;
-            return defaultValue;
-        }
 
         internal static void SetExtraFlag(string key, bool value)
         {
@@ -179,9 +173,9 @@ namespace WotsTrainer109A
             BaseAirWing.Clear();
             UnitBoosts.ClearAll();
             LegacyTools.EnhancedFleets.Clear();
+            GamePatches.ClearFleetSensorOriginals();
             LegacyTools.FastSolutions = false;
             LegacyTools.AutoRepair = false;
-            PlayerAirDefense.Enabled = false;
             try { CampaignOverlay.Disable(); }
             catch (Exception error) { TrainerPlugin.Report(error); }
             Apply(new SidecarData());
@@ -210,7 +204,8 @@ namespace WotsTrainer109A
                 string temp = path + ".tmp";
                 try
                 {
-                    File.WriteAllText(temp, JsonUtility.ToJson(current));
+                    string json = FleetSensorCodec.Write(JsonUtility.ToJson(current), current.enhancedFleets);
+                    File.WriteAllText(temp, json);
                     if (File.Exists(path)) File.Replace(temp, path, null);
                     else File.Move(temp, path);
                 }
@@ -232,8 +227,10 @@ namespace WotsTrainer109A
                 ResetForNewCampaign();
                 string path = SidecarPath(filenameOrPath);
                 if (!File.Exists(path)) return;
-                SidecarData data = JsonUtility.FromJson<SidecarData>(File.ReadAllText(path));
+                string raw = File.ReadAllText(path);
+                SidecarData data = JsonUtility.FromJson<SidecarData>(raw);
                 if (data == null || data.schemaVersion != 1) throw new FormatException("Unsupported campaign sidecar.");
+                data.enhancedFleets = FleetSensorCodec.Read(raw);
                 if (data.extraFlags == null) data.extraFlags = new List<FlagEntry>();
                 Apply(data);
                 if (TrainerPlugin.IsModuleActive(ModuleId.BaseAirWing)) BaseAirWing.Load(data.baseWingRows);
