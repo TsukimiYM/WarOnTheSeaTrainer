@@ -357,6 +357,7 @@ namespace WotsExtendedTrainer
 
         private static void RestoreCombatUnits()
         {
+            MainGunReload.Disable();
             UnitBoosts.RestoreAllUnits();
         }
 

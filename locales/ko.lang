@@ -44,28 +44,16 @@ combat.lead.shell_tof = [탄착 {0}초]
 combat.lead.torpedo_tof = [뇌격 {0}초]
 
 # Manual Dispersion
-dispersion.enable = 국가·함종별 수동 주포 분산도 하한 활성화
-dispersion.nation.usa = 미국
-dispersion.nation.japan = 일본
-dispersion.nation.atlantic = 영/공용
-dispersion.nation.germany = 독일
-dispersion.nation.france = 프랑스
-dispersion.ship.other = 기타
-dispersion.col.ship_type = 함종
-dispersion.col.ref_range = 기준 사거리
-dispersion.col.effective_rate = 유효 명중률 (%)
-dispersion.col.shape = 분산 형태
-dispersion.shape.longitudinal = 종분산
-dispersion.shape.lateral = 횡분산
-dispersion.shape.ellipse = 표준 타원
-dispersion.hint = 직격 + 12m 이내 지근탄, 0은 기본값 유지
-dispersion.btn.save_nation = 이 진영 저장
-dispersion.btn.reset_nation = 진영 기본값
-dispersion.btn.reset_all = 전체 기본값
-dispersion.msg.saved_nation = {0}의 목표 유효 명중률을 저장했습니다.
-dispersion.msg.reset_nation = {0}의 기본 유효 명중률로 복원했습니다.
-dispersion.msg.reset_all = 모든 진영의 기본 유효 명중률로 복원했습니다.
-dispersion.msg.invalid_rate = {0}의 유효 명중률은 0에서 100 사이의 값을 입력하세요.
+dispersion.game.profile.JapanBB.short = 일본 전함
+dispersion.game.profile.StandardBB.short = 표준 전함
+dispersion.game.profile.USBB.short = 미국 전함 (사통2)
+dispersion.game.profile.MediterraneanBB.short = 이탈리아 전함
+dispersion.game.profile.FrenchBB.short = 프랑스 전함
+dispersion.game.profile.SovietBB.short = 소련 전함
+dispersion.game.profile.LargeCruiser.short = 대형 순양함
+dispersion.game.profile.Cruiser.short = 표준 순양함
+dispersion.game.profile.Destroyer.short = 구축함
+dispersion.game.profile.JapanCA.short = 일본 중순
 dispersion.msg.not_initialized = 수동 분산도 설정이 초기화되지 않았습니다.
 
 # Campaign
@@ -99,6 +87,8 @@ campaign.overlay_restored = 기본 캠페인 지도 표시로 복원했습니다
 campaign.overlay_drawn_no_fog = 적 부대를 표시했습니다 (전장의 안개 레이어 미발견).
 campaign.overlay_drawn = 전체 지도를 표시했습니다 (아이콘과 안개 표시만 변경).
 campaign.toggle_base_ranges = 기지 작전 반경 표시 전환
+campaign.direct_cargo = 함선 화물 직접 편집 (항구·육상 재고 불필요)
+campaign.direct_cargo_hint = 실수로 편집하지 않도록 적재·하역 후 끄세요.
 campaign.msg.select_friendly_base = 아군 항구 또는 기지를 선택하세요.
 campaign.msg.base_reinforced = 기지를 강화했습니다.
 campaign.msg.base_partial = 기지를 부분 강화했습니다 ({0}).

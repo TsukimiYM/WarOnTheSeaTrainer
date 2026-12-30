@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MainGunChecks.cs" />
+    <Compile Include="../../src/MainGunReload.cs;../../src/MainGunReloadHud.cs;../../src/MainGunReloadPanel.cs;../../src/TrainerLocale.cs" />
+    <EmbeddedResource Include="../../locales/*.lang"><LogicalName>WotsExtendedTrainer.locales.%(Filename)%(Extension)</LogicalName></EmbeddedResource>
+  </ItemGroup>
+</Project>

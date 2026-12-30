@@ -673,16 +673,6 @@ namespace WotsExtendedTrainer
         internal static string CaptureLocation(
             CampaignManager manager,
             MapLocation location,
-            Action<CampaignManager, MapLocation, bool> takeOverAction,
-            Action refreshSelection,
-            Func<bool> refreshOverlay)
-        {
-            return CaptureLocation(manager, location, null, takeOverAction, refreshSelection, refreshOverlay);
-        }
-
-        internal static string CaptureLocation(
-            CampaignManager manager,
-            MapLocation location,
             CampaignAI ai,
             Action<CampaignManager, MapLocation, bool> takeOverAction,
             Action refreshSelection,
@@ -1065,9 +1055,5 @@ namespace WotsExtendedTrainer
             if (value < minimum) value = minimum;
         }
 
-        internal static void ClampCeiling(ref float value, float maximum)
-        {
-            if (!IsFinite(value) || value > maximum) value = maximum;
-        }
     }
 }

@@ -91,6 +91,16 @@ namespace WotsExtendedTrainer
             }
         }
 
+        internal static bool WeaponEnhancementActive
+        {
+            get
+            {
+                foreach (UnitRecord record in records.Values)
+                    if (record.WeaponActive && LegacyTools.IsPlayer(record.Unit)) return true;
+                return false;
+            }
+        }
+
         private static UnitRecord RecordFor(Unit unit, bool create)
         {
             if (unit == null || (create && !LegacyTools.IsPlayer(unit))) return null;
@@ -147,6 +157,7 @@ namespace WotsExtendedTrainer
 
         internal static void ApplyWeapon(Unit unit, bool enabled)
         {
+            if (enabled && MainGunReload.Active) return;
             UnitRecord record = RecordFor(unit, enabled);
             if (record == null || record.WeaponActive == enabled) return;
             if (record.Weapons == null) record.Weapons = new WeaponSnapshot(unit);

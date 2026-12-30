@@ -35,7 +35,7 @@ $compiler = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
 if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw "Missing compiler: $compiler" }
 
 $src = Join-Path $PSScriptRoot 'src'
-$sources = (Get-ChildItem -LiteralPath $src -File -Filter '*.cs' | Sort-Object Name).FullName
+$sources = (Get-ChildItem -LiteralPath $src -File -Recurse -Filter '*.cs' | Sort-Object Name).FullName
 if (!$sources) { throw "No C# sources in $src" }
 $localeFiles = Get-ChildItem (Join-Path $PSScriptRoot 'locales') -File -Filter '*.lang' | Sort-Object Name
 if (!$localeFiles) { throw 'No language files in locales' }

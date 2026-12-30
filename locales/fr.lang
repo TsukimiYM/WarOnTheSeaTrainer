@@ -44,28 +44,16 @@ combat.lead.shell_tof = [Vol {0}s]
 combat.lead.torpedo_tof = [Torp {0}s]
 
 # Manual Dispersion
-dispersion.enable = Activer le plancher de dispersion par nation/coque
-dispersion.nation.usa = USN
-dispersion.nation.japan = IJN
-dispersion.nation.atlantic = RN/All
-dispersion.nation.germany = KM
-dispersion.nation.france = MN
-dispersion.ship.other = Autre
-dispersion.col.ship_type = Classe
-dispersion.col.ref_range = Portée réf.
-dispersion.col.effective_rate = Efficacité (%)
-dispersion.col.shape = Ellipse
-dispersion.shape.longitudinal = Longitudinale
-dispersion.shape.lateral = Latérale
-dispersion.shape.ellipse = Ellipse standard
-dispersion.hint = Coup au but + coup proche <= 12 m ; 0 = origine
-dispersion.btn.save_nation = Enregistrer nation
-dispersion.btn.reset_nation = Défaut nation
-dispersion.btn.reset_all = Tout réinitialiser
-dispersion.msg.saved_nation = Taux cible enregistré pour {0}.
-dispersion.msg.reset_nation = Taux par défaut restaurés pour {0}.
-dispersion.msg.reset_all = Taux par défaut restaurés pour toutes les nations.
-dispersion.msg.invalid_rate = Entrez une valeur entre 0 et 100 pour {0}.
+dispersion.game.profile.JapanBB.short = BB Japon
+dispersion.game.profile.StandardBB.short = BB Standard
+dispersion.game.profile.USBB.short = BB USN (APR2)
+dispersion.game.profile.MediterraneanBB.short = BB Italie
+dispersion.game.profile.FrenchBB.short = BB France
+dispersion.game.profile.SovietBB.short = BB URSS
+dispersion.game.profile.LargeCruiser.short = Crois. bataille
+dispersion.game.profile.Cruiser.short = Croiseur
+dispersion.game.profile.Destroyer.short = Destroyer
+dispersion.game.profile.JapanCA.short = CA Japon
 dispersion.msg.not_initialized = Paramètres de dispersion non initialisés.
 
 # Campaign
@@ -99,6 +87,8 @@ campaign.overlay_restored = Visibilité d'origine de la carte restaurée.
 campaign.overlay_drawn_no_fog = Flottes ennemies révélées ; brouillard introuvable.
 campaign.overlay_drawn = Carte révélée (icônes et brouillard de guerre uniquement).
 campaign.toggle_base_ranges = Afficher/masquer les rayons de base
+campaign.direct_cargo = Modifier la cargaison sans port ni stock à terre
+campaign.direct_cargo_hint = Désactivez après le transfert pour éviter les erreurs.
 campaign.msg.select_friendly_base = Sélectionnez d'abord un port ou une base alliée.
 campaign.msg.base_reinforced = Base renforcée.
 campaign.msg.base_partial = Base partiellement renforcée ({0}).

@@ -29,13 +29,6 @@ namespace WotsExtendedTrainer
     {
         private static SidecarData current = new SidecarData();
 
-        internal static bool GetExtraFlag(string key, bool defaultValue)
-        {
-            foreach (FlagEntry entry in current.extraFlags)
-                if (entry.key == key) return entry.value;
-            return defaultValue;
-        }
-
         internal static void SetExtraFlag(string key, bool value)
         {
             var entry = new FlagEntry { key = key, value = value };

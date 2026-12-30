@@ -91,7 +91,7 @@ namespace WotsExtendedTrainer
                 foreach (CodeInstruction load in context.Loads) output.Add(new CodeInstruction(load.opcode, load.operand));
                 output[start].labels.AddRange(instruction.labels);
                 output[start].blocks.AddRange(instruction.blocks);
-                string getter = HelperName(context.Kind, capacity);
+                string getter = (capacity && original.DeclaringType == typeof(ResupplyShips)) ? "ReadPortCapacity" : HelperName(context.Kind, capacity);
                 output.Add(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(CarrierTools), getter)));
             }
             if (typesReads != context.ExpectedTypesReads || capacityReads != context.ExpectedCapacityReads)
@@ -144,6 +144,20 @@ namespace WotsExtendedTrainer
             return edit != null && edit.aircraftCapacity != null ? edit.aircraftCapacity : hull.aircraftTotal;
         }
 
+        private static List<int> ReadPortCapacity(UnitData hull,MobileMapObject fleet,int slot)
+        {
+            var raw=ReadCapacity(hull,fleet,slot);
+            if(!WotsAirOps.AirOpsCampaignBridge.IsInitialized||fleet==null||fleet.currentFaction!=0||slot<0||slot>=fleet.unitInstances.Count||raw==null||raw.Count==0)return raw;
+            var types=ReadTypes(hull,fleet,slot);if(types==null||types.Count!=raw.Count)return raw;
+            var id=WotsAirOps.AirPlatformId.ForShip(fleet.unitPrefabs[slot],fleet.unitInstances[slot]);
+            WotsAirOps.AirPlatformRoster r;var book=WotsAirOps.AirOpsCampaignBridge.Ledger;
+            if(!book.TryGetPlatform(id,out r))return raw;
+            int unavailable=0;foreach(var e in r.entries)if(!types.Contains(e.aircraftPrefab))unavailable+=e.TotalCommitted;
+            foreach(var t in book.ActiveTasks)if(WotsAirOps.CampaignAirQueue.Ours(t)&&WotsAirOps.CampaignAirQueue.BeforeTakeoff(t)&&t.targetPlatformId==id&&t.homePlatformId!=id)unavailable+=t.count;
+            var cm=CampaignManager.instance;
+            return WotsAirOps.SteamAirTimings.PortTargets(raw,cm.GetIntListFromString(fleet.currentAircraft[slot]),cm.GetShipAircraftAlreadyInAir(fleet.unitPrefabs[slot],fleet.unitInstances[slot],0),unavailable);
+        }
+
         private static List<int> ReadCapacityByIdentity(UnitData hull, string prefab, int index, int faction)
         {
             ShipEdit edit = faction == (int)Faction.Player ? FleetTools.Find(prefab, index) : null;
@@ -162,6 +176,8 @@ namespace WotsExtendedTrainer
             return goa != null ? ReadCapacity(hull, goa.mobileMapObject, slot) : hull.aircraftTotal;
         }
 
+        internal static List<string> SlotTypes(UnitData hull,MobileMapObject m,int i){return ReadTypes(hull,m,i);}
+        internal static List<int> SlotCapacity(UnitData hull,MobileMapObject m,int i){return ReadCapacity(hull,m,i);}
         internal static bool CanEdit(MobileMapObject fleet, int slot)
         {
             if (!Ready || !FleetTools.IsPlayerSea(fleet) || slot < 0 || slot >= fleet.unitPrefabs.Count ||
@@ -196,6 +212,7 @@ namespace WotsExtendedTrainer
             int id = fleet.unitInstances[slot];
             if (String.IsNullOrEmpty(ship) || id < 0)
                 throw new InvalidOperationException(TrainerLocale.T("carrier.msg.invalid_id"));
+            if(!WotsAirOps.AirOpsCampaignBridge.CanEdit(WotsAirOps.AirPlatformId.ForShip(ship,id)))throw new InvalidOperationException(TrainerLocale.T("carrier.msg.airborne"));
             int[] inAir = manager.GetShipAircraftAlreadyInAir(ship, id, (int)Faction.Player);
             if (inAir != null)
             {
@@ -210,6 +227,7 @@ namespace WotsExtendedTrainer
         {
             CampaignManager manager = RequireEditable(fleet, slot);
             UnitData hull = FleetTools.Data(fleet.unitPrefabs[slot]);
+            var prior=CurrentTypes(fleet,slot);
             string encoded = manager.SetIntListToString(hull.aircraftTotal);
             ShipEdit edit = FleetTools.Find(fleet, slot);
             if (edit != null)
@@ -219,6 +237,7 @@ namespace WotsExtendedTrainer
                 edit.aircraftCapacity = null;
             }
             fleet.currentAircraft[slot] = encoded;
+            WotsAirOps.AirOpsCampaignBridge.AfterRosterEdit(manager,WotsAirOps.AirPlatformId.ForShip(fleet.unitPrefabs[slot],fleet.unitInstances[slot]),prior);
             FleetTools.Refresh(fleet);
         }
 
@@ -248,6 +267,7 @@ namespace WotsExtendedTrainer
             edit.aircraftTypes = new List<string>(types);
             edit.aircraftCapacity = new List<int>(counts);
             fleet.currentAircraft[slot] = encoded;
+            WotsAirOps.AirOpsCampaignBridge.AfterRosterEdit(manager,WotsAirOps.AirPlatformId.ForShip(fleet.unitPrefabs[slot],fleet.unitInstances[slot]),original);
             FleetTools.Refresh(fleet);
         }
     }

@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace WotsExtendedTrainer
 {
-    [BepInPlugin("TrainerDev", "War on the Sea Trainer", "1.0.2")]
+    [BepInPlugin("TrainerDev", "War on the Sea Trainer", "1.1.0")]
     [BepInProcess("WarOnTheSea.exe")]
     public sealed class TrainerPlugin : BaseUnityPlugin
     {
-        internal const string DisplayVersion = "1.0.2";
+        internal const string DisplayVersion = "1.1.0";
         private static TrainerPlugin instance;
         private const int WindowId = 109034;
         private Rect window = new Rect(40, 52, 560, 300);
@@ -36,8 +36,26 @@ namespace WotsExtendedTrainer
         private bool boostSettingsExpanded = false;
         private ConfigEntry<float>[] boostEntries;
         private string[] boostInputs;
-        private int dispersionNation;
-        private string[,] dispersionInputs;
+        private int dispersionProfile;
+        private string dispersionSpreadInput;
+        private string dispersionSigmaInput;
+        private string dispersionLabelLanguage;
+        private string[] dispersionLabels;
+        private GUIContent[] dispersionChoiceContent;
+        private GUIContent dispersionHintContent;
+        private GUIContent dispersionSpreadLabel;
+        private GUIContent dispersionSigmaLabel;
+        private GUIStyle dispersionSettingLabelStyle;
+        private float dispersionSettingLabelWidth;
+        private float dispersionSpreadLabelHeight;
+        private float dispersionSigmaLabelHeight;
+        private GUIStyle dispersionHintStyle;
+        private GUIStyle dispersionChoiceStyle;
+        private Vector2 dispersionScroll;
+        private float dispersionLayoutWidth = -1f;
+        private float dispersionGridHeight;
+        private float dispersionHintHeight;
+        private int dispersionColumns;
         private Vector2 baseAirScroll;
         private MapLocation editedAirfield;
         private int baseRevision = -1;
@@ -58,6 +76,7 @@ namespace WotsExtendedTrainer
         private CampaignData displayedCampaign;
         private TrainerPanel panel;
         private float nextWindowHeight;
+        private readonly MainGunReloadPanel mainGunReloadPanel = new MainGunReloadPanel();
         private bool resetFocus;
 
         internal static bool IsCarrierEditorActive { get; private set; }
@@ -84,6 +103,11 @@ namespace WotsExtendedTrainer
             }
 
             TryInstall(ModuleId.CampaignLifecycle, "TrainerDev.lifecycle", GamePatches.InstallLifecycle);
+            if (IsModuleActive(ModuleId.CampaignLifecycle))
+            {
+                MainGunReload.Install("TrainerDev.mainGunReload");
+                DirectCargo.Install("TrainerDev.directCargo");
+            }
             TryInstall(ModuleId.CampaignOverlay, "TrainerDev.overlay", GamePatches.InstallOverlay);
             if (IsModuleActive(ModuleId.CampaignLifecycle))
                 TryInstall(ModuleId.BaseAirSuppression, "TrainerDev.baseAirSuppression", BaseAirSuppression.Install);
@@ -120,6 +144,7 @@ namespace WotsExtendedTrainer
             TryInstall(ModuleId.CarrierWeather, "TrainerDev.carrierWeather", CarrierWeather.Install);
             TryInstall(ModuleId.ManualDispersion, "TrainerDev.manualDispersion", delegate(Harmony h) { ManualDispersion.Install(h, Config); });
 
+            if(capabilities.IsVerifiedBuild && IsCarrierEditorActive && IsModuleActive(ModuleId.BaseAircraft))WotsAirOps.SteamAirHooks.Install(Config);
             ready = true;
             Logger.LogInfo("Trainer " + DisplayVersion + " ready. " + TrainerHotkey.FormatDisplay() + " opens the trainer. Input isolation: " + inputReady +
                 ". Manual aim: " + IsModuleActive(ModuleId.ManualAimLead) +
@@ -188,7 +213,7 @@ namespace WotsExtendedTrainer
 
         private void Update()
         {
-            if (TrainerHotkey.IsTriggeredThisFrame())
+            if (!WotsAirOps.CampaignAirOpsEntry.CapturesInput && TrainerHotkey.IsTriggeredThisFrame())
             {
                 visible = !visible;
                 TrainerInput.Visible = visible;
@@ -202,6 +227,7 @@ namespace WotsExtendedTrainer
             }
             if (!ready) return;
             LegacyTools.SyncSessionBoundaries();
+            MainGunReload.Sweep();
             if (capabilities != null && capabilities.IsSupported(ModuleId.BasicCombatTools))
                 LegacyTools.Tick();
         }
@@ -284,12 +310,16 @@ namespace WotsExtendedTrainer
 
         private void OnDestroy()
         {
+            DirectCargo.Uninstall();
+            MainGunReload.Uninstall();
+            try { UnitBoosts.ClearAll(); } catch (Exception error) { Report(error); }
             BaseAirSuppression.Clear();
             BaseAircraft.Clear();
             AircraftRegistry.ReleaseLookups();
             TrainerInput.CapturingHotkey = false;
             try { CampaignOverlay.Disable(); } catch { }
             try { if (IsModuleActive(ModuleId.PortShips) && PortShips.Ready) PortShips.SetEnabled(false); } catch { }
+            WotsAirOps.SteamAirHooks.Uninstall();
             IsCarrierEditorActive = false;
             if (enableManualAimLead != null) enableManualAimLead.SettingChanged -= AimSettingChanged;
             try { ManualAimLead.SetEnabled(false); } catch { }
@@ -387,6 +417,7 @@ namespace WotsExtendedTrainer
                 {
                     List<Unit> targets = LegacyTools.ResolvePlayerTargets();
                     DrawBoostButton(targets, BoostKind.Weapon, TrainerLocale.T("combat.boost_weapon"), UnitBoosts.ApplyWeapon);
+                    mainGunReloadPanel.Draw(targets, panel);
                     DrawBoostButton(targets, BoostKind.Mobility, TrainerLocale.T("combat.boost_mobility"), UnitBoosts.ApplyMobility);
                     DrawBoostButton(targets, BoostKind.Sensor, TrainerLocale.T("combat.boost_sensor"), UnitBoosts.ApplySensors);
                 }
@@ -409,7 +440,12 @@ namespace WotsExtendedTrainer
             GroupState state = UnitBoosts.GetGroupState(targets, kind);
             string label = TrainerLocale.T(state == GroupState.AllOn ? "common.state_on" :
                 state == GroupState.Partial ? "common.state_partial" : "common.state_off");
-            if (!GUILayout.Button(label + " " + title)) return;
+            bool wasEnabled = GUI.enabled;
+            bool clicked;
+            if (kind == BoostKind.Weapon && MainGunReload.Active) GUI.enabled = false;
+            try { clicked = GUILayout.Button(label + " " + title); }
+            finally { GUI.enabled = wasEnabled; }
+            if (!clicked) return;
             Run(delegate
             {
                 if (state == GroupState.NoneSelected) return TrainerLocale.T("combat.msg.select_friendly");
@@ -492,6 +528,7 @@ namespace WotsExtendedTrainer
             {
                 if (GUILayout.Button(TrainerLocale.T("campaign.toggle_base_ranges"))) Run(LegacyTools.ToggleBaseRangeOverlay);
             }
+            if (DirectCargo.Ready) DirectCargo.DrawToggle(panel);
             GUILayout.EndScrollView();
         }
 
@@ -632,68 +669,155 @@ namespace WotsExtendedTrainer
             GUILayout.EndHorizontal();
         }
 
+        private void ReadDispersionInputs()
+        {
+            dispersionSpreadInput = ManualDispersion.ReadSpreadPercent(dispersionProfile).ToString("R", CultureInfo.InvariantCulture);
+            dispersionSigmaInput = ManualDispersion.ReadSigma(dispersionProfile).ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        private static float ParseDispersionValue(string input, float min, float max, string errorKey)
+        {
+            float value;
+            if (!Single.TryParse((input ?? String.Empty).Trim().Replace(',', '.'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out value) || !(value >= min && value <= max))
+                throw new InvalidOperationException(TrainerLocale.T(errorKey));
+            return value;
+        }
+
+        // Measure the full wrapped content before GUILayout lays out adjacent controls.
+        // Reserve room for a possible vertical scrollbar and the panel padding even when
+        // the current screen requires scrolling. No changes to settings here.
+        private void MeasureDispersionLayout(float contentWidth)
+        {
+            if (dispersionHintStyle == null)
+            {
+                dispersionHintStyle = new GUIStyle(panel.Muted)
+                {
+                    alignment = TextAnchor.UpperLeft, wordWrap = true,
+                    fixedHeight = 0, clipping = TextClipping.Clip
+                };
+                dispersionSettingLabelStyle = new GUIStyle(panel.Skin.label)
+                {
+                    wordWrap = true, fixedHeight = 0, clipping = TextClipping.Clip
+                };
+                dispersionChoiceStyle = new GUIStyle(panel.Skin.button)
+                {
+                    wordWrap = true, fixedHeight = 0, clipping = TextClipping.Clip
+                };
+            }
+            if (Mathf.Approximately(contentWidth, dispersionLayoutWidth)) return;
+            dispersionLayoutWidth = contentWidth;
+            float preferredCellWidth = 112f;
+            foreach (GUIContent label in dispersionChoiceContent)
+                preferredCellWidth = Mathf.Max(preferredCellWidth, Mathf.Min(220f, Mathf.Ceil(dispersionChoiceStyle.CalcSize(label).x) + 12f));
+            dispersionColumns = Mathf.Clamp(Mathf.FloorToInt(contentWidth / preferredCellWidth), 1, 3);
+            int rows = (dispersionChoiceContent.Length + dispersionColumns - 1) / dispersionColumns;
+            float columnWidth = Mathf.Max(1f, (contentWidth - 8f * dispersionColumns) / dispersionColumns);
+            float rowHeight = panel.Row;
+            foreach (GUIContent label in dispersionChoiceContent)
+                rowHeight = Mathf.Max(rowHeight, Mathf.Ceil(dispersionChoiceStyle.CalcHeight(label, columnWidth)) + 4f);
+            dispersionGridHeight = rows * (rowHeight + 6f);
+            float preferredLabelWidth = Mathf.Max(dispersionSettingLabelStyle.CalcSize(dispersionSpreadLabel).x,
+                dispersionSettingLabelStyle.CalcSize(dispersionSigmaLabel).x) + 8f;
+            dispersionSettingLabelWidth = Mathf.Max(1f, Mathf.Min(contentWidth * .40f,
+                Mathf.Max(TrainerLocale.IsCompactCjk ? 112f : 156f, Mathf.Ceil(preferredLabelWidth))));
+            dispersionSpreadLabelHeight = Mathf.Max(panel.Row, Mathf.Ceil(dispersionSettingLabelStyle.CalcHeight(
+                dispersionSpreadLabel, dispersionSettingLabelWidth)) + 4f);
+            dispersionSigmaLabelHeight = Mathf.Max(panel.Row, Mathf.Ceil(dispersionSettingLabelStyle.CalcHeight(
+                dispersionSigmaLabel, dispersionSettingLabelWidth)) + 4f);
+            dispersionHintHeight = Mathf.Max(panel.Row, Mathf.Ceil(dispersionHintStyle.CalcHeight(
+                dispersionHintContent, Mathf.Max(1f, contentWidth - dispersionHintStyle.margin.horizontal))) + 6f);
+        }
+
+
         private void DrawManualDispersion()
         {
-            ManualDispersion.Enabled = GUILayout.Toggle(ManualDispersion.Enabled, TrainerLocale.T("dispersion.enable"));
-            string[] nations = ManualDispersion.NationLabels();
-            int next = GUILayout.Toolbar(dispersionNation, nations, panel.Toolbar, GUILayout.Height(panel.Row + 4));
-            if (next != dispersionNation) { dispersionNation = next; GUI.FocusControl(null); }
-            if (dispersionInputs == null)
+            if (dispersionLabels == null || dispersionLabelLanguage != TrainerLocale.CurrentCode)
             {
-                dispersionInputs = new string[nations.Length, ManualDispersion.ShipCount];
-                for (int nation = 0; nation < nations.Length; nation++)
-                for (int ship = 0; ship < ManualDispersion.ShipCount; ship++)
-                    dispersionInputs[nation, ship] = ManualDispersion.ReadRate(nation, ship).ToString(CultureInfo.InvariantCulture);
+                dispersionLabelLanguage = TrainerLocale.CurrentCode;
+                dispersionLabels = Array.ConvertAll(ManualDispersion.ProfileKeys,
+                    key => TrainerLocale.T("dispersion.game.profile." + key + ".short"));
+                dispersionChoiceContent = Array.ConvertAll(dispersionLabels, value => new GUIContent(value));
+                dispersionHintContent = new GUIContent(TrainerLocale.T("dispersion.game.hint.rc4"));
+                dispersionSpreadLabel = new GUIContent(TrainerLocale.T("dispersion.game.spread"));
+                dispersionSigmaLabel = new GUIContent(TrainerLocale.T("dispersion.game.sigma"));
+                dispersionLayoutWidth = -1f;
             }
+            float scrollBarWidth = Mathf.Max(20f, panel.Skin.verticalScrollbar.fixedWidth + 6f);
+            float contentWidth = Mathf.Max(1f, window.width - panel.Window.padding.horizontal - scrollBarWidth - 12f);
+            MeasureDispersionLayout(contentWidth);
+            // An explicit preferred height lets the enclosing window grow beyond its
+            // previous page height. Only clamp to available display height when needed.
+            float controlMargin = Mathf.Max(panel.Skin.button.margin.vertical, panel.Skin.textField.margin.vertical);
+            controlMargin = Mathf.Max(controlMargin, panel.Skin.toggle.margin.vertical);
+            controlMargin = Mathf.Max(controlMargin, dispersionHintStyle.margin.vertical);
+            float preferredPageHeight = dispersionGridHeight + dispersionHintHeight + 2 * panel.Row +
+                dispersionSpreadLabelHeight + dispersionSigmaLabelHeight +
+                10f + 7 * Mathf.Max(4f, controlMargin) + 14f;
+            float statusHeight = message.Length == 0 ? 0f : 2 * panel.Row + 8f;
+            float pageHeight = Mathf.Max(80f, Screen.height - panel.Window.padding.vertical -
+                (panel.Row + 4f) - 6f - statusHeight - 24f);
+            dispersionScroll = GUILayout.BeginScrollView(dispersionScroll, false, false,
+                GUILayout.Height(Mathf.Min(Mathf.Ceil(preferredPageHeight), pageHeight)));
+            ManualDispersion.Enabled = GUILayout.Toggle(ManualDispersion.Enabled, TrainerLocale.T("dispersion.game.enable"), GUILayout.Width(contentWidth));
+            int next = GUILayout.SelectionGrid(dispersionProfile, dispersionChoiceContent, dispersionColumns,
+                dispersionChoiceStyle, GUILayout.Width(contentWidth), GUILayout.Height(dispersionGridHeight));
+            if (next >= 0 && next < dispersionLabels.Length && next != dispersionProfile)
+            {
+                dispersionProfile = next;
+                GUI.FocusControl(null);
+                ReadDispersionInputs();
+            }
+            if (dispersionSpreadInput == null || dispersionSigmaInput == null) ReadDispersionInputs();
 
-            bool compact = TrainerLocale.IsCompactCjk;
-            int shipWidth = compact ? 64 : 104;
-            int rangeWidth = compact ? 96 : 132;
-            int rateWidth = compact ? 144 : 166;
-            int shapeWidth = compact ? 144 : 180;
+            float labelWidth = dispersionSettingLabelWidth;
+            float rangeWidth = Mathf.Min(96f, contentWidth * .25f);
+            float inputWidth = Mathf.Max(20f, contentWidth - labelWidth - rangeWidth - 18f);
+            float actionWidth = Mathf.Max(20f, (contentWidth - 10f) / 2f);
+            GUILayout.Space(6);
             GUILayout.BeginHorizontal();
-            GUILayout.Label(TrainerLocale.T("dispersion.col.ship_type"), panel.Muted, GUILayout.Width(shipWidth));
-            GUILayout.Label(TrainerLocale.T("dispersion.col.ref_range"), panel.Muted, GUILayout.Width(rangeWidth));
-            GUILayout.Label(TrainerLocale.T("dispersion.col.effective_rate"), panel.Muted, GUILayout.Width(rateWidth));
-            GUILayout.Label(TrainerLocale.T("dispersion.col.shape"), panel.Muted, GUILayout.Width(shapeWidth));
+            GUILayout.Label(dispersionSpreadLabel, dispersionSettingLabelStyle, GUILayout.Width(labelWidth), GUILayout.Height(dispersionSpreadLabelHeight));
+            GUI.SetNextControlName("TrainerTextDispersionSpread");
+            dispersionSpreadInput = GUILayout.TextField(dispersionSpreadInput, 12, GUILayout.Width(inputWidth));
+            GUILayout.Label("10–300 %", panel.Muted, GUILayout.Width(rangeWidth), GUILayout.MinHeight(panel.Row));
             GUILayout.EndHorizontal();
-            for (int ship = 0; ship < ManualDispersion.ShipCount; ship++)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(ManualDispersion.ShipTypeLabel(ship), GUILayout.Width(shipWidth), GUILayout.MinHeight(panel.Row));
-                GUILayout.Label(DispersionModel.ReferenceMetres[ship] / 1000 + " km", panel.Muted, GUILayout.Width(rangeWidth), GUILayout.MinHeight(panel.Row));
-                GUI.SetNextControlName("TrainerTextDispersion" + dispersionNation + "." + ship);
-                dispersionInputs[dispersionNation, ship] = GUILayout.TextField(dispersionInputs[dispersionNation, ship], 12, GUILayout.Width(rateWidth));
-                GUILayout.Label(ManualDispersion.Shape(dispersionNation, ship), panel.Muted, GUILayout.Width(shapeWidth), GUILayout.MinHeight(panel.Row));
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.Label(TrainerLocale.T("dispersion.hint"), panel.Muted, GUILayout.MinHeight(panel.Row));
+
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(TrainerLocale.T("dispersion.btn.save_nation"), panel.Primary)) Run(delegate
-            {
-                ManualDispersion.SaveRates(Config, dispersionNation, dispersionInputs);
-                return TrainerLocale.F("dispersion.msg.saved_nation", ManualDispersion.NationLabel(dispersionNation));
-            });
-            if (GUILayout.Button(TrainerLocale.T("dispersion.btn.reset_nation")))
+            GUILayout.Label(dispersionSigmaLabel, dispersionSettingLabelStyle, GUILayout.Width(labelWidth), GUILayout.Height(dispersionSigmaLabelHeight));
+            GUI.SetNextControlName("TrainerTextDispersionSigma");
+            dispersionSigmaInput = GUILayout.TextField(dispersionSigmaInput, 12, GUILayout.Width(inputWidth));
+            GUILayout.Label("0.1–4", panel.Muted, GUILayout.Width(rangeWidth), GUILayout.MinHeight(panel.Row));
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(dispersionHintContent, dispersionHintStyle, GUILayout.Width(contentWidth), GUILayout.Height(dispersionHintHeight));
+            GUILayout.Space(4);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(TrainerLocale.T("dispersion.game.apply"), panel.Primary, GUILayout.Width(actionWidth)))
             {
                 GUI.FocusControl(null);
                 Run(delegate
                 {
-                    ManualDispersion.ResetNationRates(Config, dispersionNation, dispersionInputs);
-                    return TrainerLocale.F("dispersion.msg.reset_nation", ManualDispersion.NationLabel(dispersionNation));
+                    float spread = ParseDispersionValue(dispersionSpreadInput, 10, 300, "dispersion.game.invalid_spread");
+                    float sigma = ParseDispersionValue(dispersionSigmaInput, 0.1f, 4, "dispersion.game.invalid_sigma");
+                    ManualDispersion.ApplyProfile(dispersionProfile, spread, sigma);
+                    ReadDispersionInputs();
+                    return TrainerLocale.F("dispersion.game.saved", dispersionLabels[dispersionProfile]);
                 });
             }
-            if (GUILayout.Button(TrainerLocale.T("dispersion.btn.reset_all")))
+            if (GUILayout.Button(TrainerLocale.T("dispersion.game.reset"), GUILayout.Width(actionWidth)))
             {
                 GUI.FocusControl(null);
                 Run(delegate
                 {
-                    ManualDispersion.ResetAllRates(Config, dispersionInputs);
-                    return TrainerLocale.T("dispersion.msg.reset_all");
+                    ManualDispersion.ResetProfile(dispersionProfile);
+                    ReadDispersionInputs();
+                    return TrainerLocale.F("dispersion.game.restored", dispersionLabels[dispersionProfile]);
                 });
             }
             GUILayout.EndHorizontal();
+            GUILayout.EndScrollView();
         }
+
 
         private void DrawAirWing()
         {

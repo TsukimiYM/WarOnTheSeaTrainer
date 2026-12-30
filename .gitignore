@@ -24,6 +24,8 @@
 !/src/CarrierCooldown.cs
 !/src/CarrierTools.cs
 !/src/CarrierWeather.cs
+!/src/ArcadeSpread.cs
+!/src/DirectCargo.cs
 !/src/DispersionModel.cs
 !/src/FleetTools.cs
 !/src/GameCapabilities.cs
@@ -31,6 +33,7 @@
 !/src/LegacyTools.cs
 !/src/ManualAimLead.cs
 !/src/ManualDispersion.cs
+!/src/ShipSigmaOverrides.cs
 !/src/PortShips.cs
 !/src/ShipSave.cs
 !/src/TrainerCatalog.cs
@@ -39,6 +42,9 @@
 !/src/TrainerLocale.cs
 !/src/TrainerPanel.cs
 !/src/TrainerPlugin.cs
+!/src/MainGunReload.cs
+!/src/MainGunReloadPanel.cs
+!/src/MainGunReloadHud.cs
 !/src/UnitBoosts.cs
 
 # Private notes, plans, test fixtures and generated sources stay outside Git.
@@ -51,3 +57,41 @@ Internal/
 *.Designer.cs
 Assembly-CSharp*.cs
 Probe.cs
+
+!/tests/
+/tests/*
+!/tests/main-gun/
+/tests/main-gun/*
+!/tests/main-gun/MainGunChecks.cs
+!/tests/main-gun/MainGunChecks.csproj
+
+!/tests/game-spread/
+/tests/game-spread/*
+!/tests/game-spread/ArcadeChecks.cs
+!/tests/game-spread/ArcadeChecks.csproj
+!/presets/
+/presets/*
+!/presets/ship-sigma.example.ini
+
+!/tests/direct-cargo/
+/tests/direct-cargo/*
+!/tests/direct-cargo/Fixture.cs
+!/tests/direct-cargo/Host.cs
+!/tests/direct-cargo/Test-DirectCargo.ps1
+
+# Reviewed vanilla Air Operations candidate, never game files or test binaries.
+!/src/AirOps/
+!/src/AirOps/*.cs
+!/tests/air-ops-dev/
+!/tests/air-ops-dev/*.cs
+!/tests/air-ops-dev/*.ps1
+!/tests/air-ops-host/
+!/tests/air-ops-host/*.cs
+!/tests/air-ops-host/*.ps1
+
+!/tests/air-ops-auto/
+!/tests/air-ops-auto/*.cs
+!/tests/air-ops-auto/*.ps1
+!/tests/air-ops-bridge/
+!/tests/air-ops-bridge/*.cs
+!/tests/air-ops-bridge/*.ps1

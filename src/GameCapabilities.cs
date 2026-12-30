@@ -990,14 +990,6 @@ namespace WotsExtendedTrainer
                    f.DeclaringType != null && f.DeclaringType.FullName == declaringType && f.Name == fieldName;
         }
 
-        internal static bool IsMethodCall(CodeInstruction ins, string declaringType, string methodName, int paramCount)
-        {
-            MethodInfo m = ins == null ? null : ins.operand as MethodInfo;
-            return ins != null && (ins.opcode == OpCodes.Call || ins.opcode == OpCodes.Callvirt) &&
-                   m != null && m.DeclaringType != null && m.DeclaringType.FullName == declaringType &&
-                   m.Name == methodName && (paramCount < 0 || m.GetParameters().Length == paramCount);
-        }
-
         private static int CountFieldLoads(MethodInfo method, string declaringType, string fieldName)
         {
             return CountInstructionMatches(method, delegate(OpCode op, object operand)

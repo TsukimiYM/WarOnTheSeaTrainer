@@ -44,28 +44,16 @@ combat.lead.shell_tof = [着弾 {0}秒]
 combat.lead.torpedo_tof = [雷撃 {0}秒]
 
 # Manual Dispersion
-dispersion.enable = 国籍・艦種別の手動主砲散布界下限を有効化
-dispersion.nation.usa = 米
-dispersion.nation.japan = 日
-dispersion.nation.atlantic = 英/汎用
-dispersion.nation.germany = 独
-dispersion.nation.france = 仏
-dispersion.ship.other = その他
-dispersion.col.ship_type = 艦種
-dispersion.col.ref_range = 基準射程
-dispersion.col.effective_rate = 有効命中率 (%)
-dispersion.col.shape = 散布界形状
-dispersion.shape.longitudinal = 縦散布
-dispersion.shape.lateral = 横散布
-dispersion.shape.ellipse = 標準楕円
-dispersion.hint = 直撃＋12m以内の至近弾、0でバニラ仕様
-dispersion.btn.save_nation = この陣営を保存
-dispersion.btn.reset_nation = 陣営を初期化
-dispersion.btn.reset_all = 全て初期化
-dispersion.msg.saved_nation = {0} の目標有効命中率を保存しました。
-dispersion.msg.reset_nation = {0} の既定有効命中率を復元しました。
-dispersion.msg.reset_all = 全陣営の既定有効命中率を復元しました。
-dispersion.msg.invalid_rate = {0} の有効命中率は 0〜100 の数値を入力してください。
+dispersion.game.profile.JapanBB.short = 日戦
+dispersion.game.profile.StandardBB.short = 標準戦艦
+dispersion.game.profile.USBB.short = 米戦 (射撃管制2)
+dispersion.game.profile.MediterraneanBB.short = 伊戦
+dispersion.game.profile.FrenchBB.short = 仏戦
+dispersion.game.profile.SovietBB.short = ソ戦
+dispersion.game.profile.LargeCruiser.short = シュペー散布
+dispersion.game.profile.Cruiser.short = 巡洋
+dispersion.game.profile.Destroyer.short = 駆逐
+dispersion.game.profile.JapanCA.short = 日重巡
 dispersion.msg.not_initialized = 手動散布界設定が初期化されていません。
 
 # Campaign
@@ -99,6 +87,8 @@ campaign.overlay_restored = キャンペーンマップの表示を元に戻し�
 campaign.overlay_drawn_no_fog = 敵艦隊を表示しました（戦場の霧レイヤー未検出）。
 campaign.overlay_drawn = 全マップを表示しました（アイコンと霧表示のみ変更）。
 campaign.toggle_base_ranges = 基地作戦半径表示切替
+campaign.direct_cargo = 船内の積荷を直接増減（港・陸上在庫不要）
+campaign.direct_cargo_hint = 誤操作を防ぐため、積み降ろし後はオフにしてください。
 campaign.msg.select_friendly_base = 味方の港または基地を選択してください。
 campaign.msg.base_reinforced = 基地を強化しました。
 campaign.msg.base_partial = 基地を一部強化しました（{0}）。

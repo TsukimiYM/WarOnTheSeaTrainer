@@ -134,6 +134,7 @@ namespace WotsExtendedTrainer
                 manager == null || manager.campaignData == null || manager.GetMapLocationObject(ml.locationID) != ml)
                 throw Error("base_air.msg.changed");
             if (CampaignInterface.instance.isSelectingAircraftType) throw Error("carrier.msg.close_airstrike_ui");
+            if(!WotsAirOps.AirOpsCampaignBridge.CanEdit(WotsAirOps.AirPlatformId.ForAirfield(ml.locationID)))throw Error("base_air.msg.airborne");
             CheckGrounded(manager, ml);
 
             var defaults = Defaults(manager, ml);
@@ -158,6 +159,7 @@ namespace WotsExtendedTrainer
             if (ml.destroyedAir != null)
                 foreach (int i in changed)
                     if (i < ml.destroyedAir.Count) ml.destroyedAir[i] = 0;
+            WotsAirOps.AirOpsCampaignBridge.AfterRosterEdit(manager,WotsAirOps.AirPlatformId.ForAirfield(ml.locationID),old);
             Revision++;
         }
     }

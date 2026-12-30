@@ -282,6 +282,19 @@ namespace WotsExtendedTrainer
             return ownedLookup != null && Current(db) ? ownedLookup : db.unitSeaDictionary;
         }
 
+        internal static bool TryLookupGlobalSea(string id, out UnitListData data)
+        {
+            data = null;
+            if (String.IsNullOrEmpty(id)) return false;
+            var db = EngagementManager.instance;
+            var owned = db != null ? OwnedRoster(db) : null;
+            if (owned != null && owned.TryGetValue(id, out data) && data != null && data.isAvailable) return true;
+            if (Catalogue.TryGetValue(id, out data) && data != null && data.isAvailable) return true;
+            if (Registered.TryGetValue(id, out data) && data != null && data.isAvailable) return true;
+            data = null;
+            return false;
+        }
+
         private static bool AppendFromRoster(MobileMapObject draft, string id, string label, int ceiling, out ShipEdit added)
         {
             added = null;

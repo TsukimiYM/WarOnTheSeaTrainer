@@ -44,28 +44,16 @@ combat.lead.shell_tof = [Залп {0}с]
 combat.lead.torpedo_tof = [Торп {0}с]
 
 # Manual Dispersion
-dispersion.enable = Включить порог рассеивания ГК по нациям/классам
-dispersion.nation.usa = США
-dispersion.nation.japan = Япония
-dispersion.nation.atlantic = ВБ/Общ.
-dispersion.nation.germany = Герм.
-dispersion.nation.france = Франция
-dispersion.ship.other = Прочие
-dispersion.col.ship_type = Класс
-dispersion.col.ref_range = Дист.
-dispersion.col.effective_rate = Эффективность (%)
-dispersion.col.shape = Форма
-dispersion.shape.longitudinal = Продольное
-dispersion.shape.lateral = Боковое
-dispersion.shape.ellipse = Станд. эллипс
-dispersion.hint = Прямое + близкое <= 12 м; 0 = стандарт игры
-dispersion.btn.save_nation = Сохранить нацию
-dispersion.btn.reset_nation = Сброс нации
-dispersion.btn.reset_all = Сбросить всё
-dispersion.msg.saved_nation = Целевая эффективность для {0} сохранена.
-dispersion.msg.reset_nation = Восстановлены значения по умолчанию для {0}.
-dispersion.msg.reset_all = Восстановлены значения по умолчанию для всех наций.
-dispersion.msg.invalid_rate = Для {0} введите значение от 0 до 100.
+dispersion.game.profile.JapanBB.short = Япон. ЛК
+dispersion.game.profile.StandardBB.short = Станд. ЛК
+dispersion.game.profile.USBB.short = ЛК США (ЦАП-2)
+dispersion.game.profile.MediterraneanBB.short = Итал. ЛК
+dispersion.game.profile.FrenchBB.short = Франц. ЛК
+dispersion.game.profile.SovietBB.short = ЛК СССР
+dispersion.game.profile.LargeCruiser.short = Линейный КР
+dispersion.game.profile.Cruiser.short = Станд. КР
+dispersion.game.profile.Destroyer.short = Эсминец
+dispersion.game.profile.JapanCA.short = Тяж. КР Яп.
 dispersion.msg.not_initialized = Настройки ручного рассеивания не инициализированы.
 
 # Campaign
@@ -99,6 +87,8 @@ campaign.overlay_restored = Восстановлено стандартное о
 campaign.overlay_drawn_no_fog = Вражеские соединения показаны; слой тумана не найден.
 campaign.overlay_drawn = Карта открыта (изменены только значки и туман войны).
 campaign.toggle_base_ranges = Переключить радиусы баз
+campaign.direct_cargo = Прямая правка груза (без порта и запасов)
+campaign.direct_cargo_hint = Отключите после погрузки или разгрузки во избежание ошибок.
 campaign.msg.select_friendly_base = Сначала выберите союзный порт или базу.
 campaign.msg.base_reinforced = База усилена.
 campaign.msg.base_partial = База усилена частично ({0}).

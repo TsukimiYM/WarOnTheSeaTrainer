@@ -1,8 +1,8 @@
 # Third-Party Notices / 第三方组件声明
 
-This repository and its release packages do **not** bundle or redistribute any third-party binaries, game assemblies, game assets, or decompiled game code. Users must supply their own legally obtained copy of *War on the Sea* and BepInEx.
+This repository and its release packages do **not** bundle or redistribute any third-party binaries, game assemblies, game assets, or decompiled game code. Users must supply their own legally obtained copy of *War on the Sea* and BepInEx. Any modified game assemblies or third-party mods installed by the user are likewise excluded from this repository and its release packages, and remain subject to the copyrights and terms of their respective rights holders.
 
-本仓库及发行包**不包含、不分发**任何第三方二进制文件、游戏程序集、游戏资源或反编译代码。用户须自行准备合法获取的 *War on the Sea* 游戏本体与 BepInEx。
+本仓库及发行包**不包含、不分发**任何第三方二进制文件、游戏程序集、游戏资源或反编译代码。用户须自行准备合法获取的 *War on the Sea* 游戏本体与 BepInEx。用户自行安装的修改版游戏程序集及第三方模组同样不在本仓库及发行包内，其版权与使用条款由各自权利人决定。
 
 ---
 

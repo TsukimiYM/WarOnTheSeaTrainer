@@ -44,28 +44,16 @@ combat.lead.shell_tof = [Flug {0}s]
 combat.lead.torpedo_tof = [Torp {0}s]
 
 # Manual Dispersion
-dispersion.enable = Manuelle Hauptgeschütz-Streuungsuntergrenze aktivieren
-dispersion.nation.usa = USN
-dispersion.nation.japan = IJN
-dispersion.nation.atlantic = RN/All
-dispersion.nation.germany = KM
-dispersion.nation.france = MN
-dispersion.ship.other = Sonstige
-dispersion.col.ship_type = Klasse
-dispersion.col.ref_range = Ref.-Distanz
-dispersion.col.effective_rate = Trefferquote (%)
-dispersion.col.shape = Streubild
-dispersion.shape.longitudinal = Längsstreuung
-dispersion.shape.lateral = Seitenstreuung
-dispersion.shape.ellipse = Standardellipse
-dispersion.hint = Direkt + Nahtreffer <= 12 m; 0 = Originalwert
-dispersion.btn.save_nation = Nation speichern
-dispersion.btn.reset_nation = Nation zurücksetzen
-dispersion.btn.reset_all = Alle zurücksetzen
-dispersion.msg.saved_nation = Ziel-Trefferquote für {0} gespeichert.
-dispersion.msg.reset_nation = Standard-Trefferquoten für {0} wiederhergestellt.
-dispersion.msg.reset_all = Standard-Trefferquoten für alle Nationen wiederhergestellt.
-dispersion.msg.invalid_rate = Bitte für {0} einen Wert zwischen 0 und 100 eingeben.
+dispersion.game.profile.JapanBB.short = Japan. BB
+dispersion.game.profile.StandardBB.short = Standard-BB
+dispersion.game.profile.USBB.short = US-BB (APR2)
+dispersion.game.profile.MediterraneanBB.short = Ital. BB
+dispersion.game.profile.FrenchBB.short = Franz. BB
+dispersion.game.profile.SovietBB.short = Sowjet. BB
+dispersion.game.profile.LargeCruiser.short = Schlachtkr.
+dispersion.game.profile.Cruiser.short = Kreuzer
+dispersion.game.profile.Destroyer.short = Zerstörer
+dispersion.game.profile.JapanCA.short = Japan. CA
 dispersion.msg.not_initialized = Streuungseinstellungen sind noch nicht initialisiert.
 
 # Campaign
@@ -99,6 +87,8 @@ campaign.overlay_restored = Standard-Kartensicht wiederhergestellt.
 campaign.overlay_drawn_no_fog = Feindverbände angezeigt; Kriegsnebel-Ebene nicht gefunden.
 campaign.overlay_drawn = Ganze Karte aufgedeckt (nur Symbole und Kriegsnebel).
 campaign.toggle_base_ranges = Basis-Reichweiten ein-/ausblenden
+campaign.direct_cargo = Schiffsladung direkt ändern (ohne Hafenbestand)
+campaign.direct_cargo_hint = Nach dem Be- oder Entladen ausschalten, um Fehlbedienung zu vermeiden.
 campaign.msg.select_friendly_base = Bitte einen eigenen Hafen oder Stützpunkt wählen.
 campaign.msg.base_reinforced = Basis verstärkt.
 campaign.msg.base_partial = Basis teilweise verstärkt ({0}).
